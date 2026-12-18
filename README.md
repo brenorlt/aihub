@@ -33,7 +33,7 @@ Para recompilar com as ferramentas de linha de comando do Mac, execute `cd macos
 
 ## Landing page
 
-A [beta pública gratuita](https://orbit-mac.finedock16.chatgpt.site) oferece download direto do DMG para macOS 14 ou superior com Apple Silicon. A assinatura local pode gerar um bloqueio na primeira abertura. O site inclui guia de instalação, verificação local do SHA-256, informações de privacidade e suporte.
+A [beta pública gratuita](https://aihub-livid.vercel.app) oferece download direto do DMG para macOS 14 ou superior com Apple Silicon. A assinatura local pode gerar um bloqueio na primeira abertura. O site inclui guia de instalação, verificação local do SHA-256, informações de privacidade e suporte.
 
 Para gerar a beta, use `./macos/package-beta.sh`. Para mudanças somente na página, use `python3 tools/prepare-site.py --beta`. Confira o [guia de lançamento](LANCAMENTO.md) e a [pasta de hospedagem](dist/beta-publica/index.html).
 

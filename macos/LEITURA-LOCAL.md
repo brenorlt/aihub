@@ -1,6 +1,6 @@
 # AIHub 0.11 para macOS
 
-Use o app em um Mac com Apple Silicon e macOS 14 ou superior. As versões para Windows e Linux estão em desenvolvimento. Abra o [DMG da beta](https://orbit-mac.finedock16.chatgpt.site/#download), arraste AIHub para Aplicativos e ejete o disco. A beta usa uma assinatura local. A Apple ainda não o notarizou e o macOS pode bloquear a abertura.
+Use o app em um Mac com Apple Silicon e macOS 14 ou superior. As versões para Windows e Linux estão em desenvolvimento. Abra o [DMG da beta](https://aihub-livid.vercel.app/#download), arraste AIHub para Aplicativos e ejete o disco. A beta usa uma assinatura local. A Apple ainda não o notarizou e o macOS pode bloquear a abertura.
 
 Para distribuição pública, consulte o [guia de lançamento](../LANCAMENTO.md).
 

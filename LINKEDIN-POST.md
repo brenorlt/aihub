@@ -1,6 +1,6 @@
 # Post do LinkedIn · beta do AIHub
 
-Rascunho. Publicar só depois que o site estiver no ar com o nome AIHub (veja o aviso no fim).
+Rascunho pronto para publicar. O site com o nome AIHub já está no ar.
 
 ## Post
 
@@ -28,7 +28,7 @@ Link pro download no primeiro comentário.
 
 ## Primeiro comentário
 
-Download da beta gratuita (macOS 14+, Apple Silicon): https://orbit-mac.finedock16.chatgpt.site
+Download da beta gratuita (macOS 14+, Apple Silicon): https://aihub-livid.vercel.app
 
 ## Gancho alternativo
 
@@ -38,6 +38,4 @@ Se preferir abrir pelo número:
 
 ## Antes de publicar
 
-- O site publicado ainda é a versão 1, com o nome Orbit e o DMG `Orbit-0.11.0-beta`. A versão com AIHub (`AIHub-0.11.1-beta`) está pronta em `dist/beta-publica/`, mas ainda não foi publicada.
-- O endereço continua com "orbit" no domínio (`orbit-mac...chatgpt.site`). Se quiser um endereço com o nome novo, ele precisa ser trocado antes do post.
 - Postar de terça a quinta, entre 7h30 e 9h, costuma render mais.
