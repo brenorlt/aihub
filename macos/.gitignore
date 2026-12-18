@@ -1,0 +1,4 @@
+.build/
+Orbit.app/
+Orbit-*.zip
+.DS_Store

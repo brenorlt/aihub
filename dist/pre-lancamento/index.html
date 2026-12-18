@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>
+      Orbit grátis para Mac · Claude Code e Codex em um só lugar
+    </title>
+    <meta
+      name="description"
+      content="O Orbit é gratuito para Mac. Acompanhe o Claude Code e o Codex, responda a pendências e revise o trabalho dos agentes. Apoio voluntário ao desenvolvedor."
+    />
+    <script>
+      try {
+        document.documentElement.dataset.mode =
+          localStorage.getItem("orbit.mode") || "";
+      } catch {}
+    </script>
+    <link rel="icon" href="assets/orbit-icon.png" type="image/png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:title" content="Orbit · Claude Code e Codex no seu Mac" />
+    <meta property="og:description" content="Veja quais agentes esperam sua resposta, acompanhe as tarefas e revise as alterações em um só lugar." />
+    <link rel="stylesheet" href="site.css" />
+  </head>
+  <body id="inicio">
+    <header>
+      <a class="logo" href="#inicio" aria-label="Orbit"
+        ><svg
+          width="32"
+          height="32"
+          viewBox="0 0 36 36"
+          fill="none"
+          aria-hidden="true"
+        >
+          <g transform="rotate(-39 18 18)">
+            <ellipse
+              cx="18"
+              cy="18"
+              rx="16"
+              ry="10.5"
+              stroke="#8054ff"
+              stroke-width="6"
+            />
+            <path
+              d="M2 18a16 10.5 0 0 0 32 0"
+              stroke="#5725ea"
+              stroke-width="6"
+            />
+            <circle
+              cx="29"
+              cy="10"
+              r="5.4"
+              fill="#619cff"
+              stroke="var(--bg)"
+              stroke-width="2"
+            />
+          </g></svg
+        >orbit</a
+      >
+
+      <nav id="nav" aria-label="Principal">
+        <a href="#produto">O aplicativo</a><a href="#exemplo">Como funciona</a
+        ><a href="#duvidas">Dúvidas</a><a href="#apoio">Pagar um café</a>
+      </nav>
+      <div class="controls">
+        <button id="appearance" aria-label="Alternar aparência">
+          <svg
+            viewBox="0 0 24 24"
+            width="21"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+          >
+            <path class="moon" d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z" />
+            <g class="sun">
+              <circle cx="12" cy="12" r="4" />
+              <path
+                d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
+              />
+            </g>
+          </svg>
+        </button>
+        <a class="primary" href="#exemplo">Testar</a>
+        <button
+          id="menu"
+          aria-controls="nav"
+          aria-expanded="false"
+          aria-label="Menu"
+        >
+          <svg
+            width="20"
+            viewBox="0 0 20 20"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <path d="M1 6h18M1 14h18" />
+          </svg>
+        </button>
+      </div>
+    </header>
+    <main>
+      <section class="hero">
+        <div class="sky" aria-hidden="true">
+          <div class="ring"></div>
+          <div class="ring outer"></div>
+          <div class="agent claude"><img src="assets/claude.png" alt="" /></div>
+          <div class="agent codex"><img src="assets/codex.png" alt="" /></div>
+        </div>
+        <div class="intro">
+          <span class="pill"><i></i>Em breve <b>·</b> Gratuito para macOS</span>
+          <h1>Qual agente espera<br /><span>sua resposta?</span></h1>
+          <p>
+            O Orbit reúne as perguntas do <strong>Claude Code</strong> e do
+            <strong>Codex</strong> no seu Mac. Veja o que foi concluído, o que
+            falhou e onde você precisa decidir.
+          </p>
+          <div class="actions">
+            <a class="primary" href="#produto">Ver o app</a>
+            <a class="secondary" href="#exemplo"
+              ><svg
+                width="19"
+                viewBox="0 0 22 22"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+              >
+                <circle cx="11" cy="11" r="9" />
+                <path
+                  d="M9 7.5v7l5-3.5Z"
+                  fill="currentColor"
+                  stroke-linejoin="round"
+                /></svg
+              >Explorar exemplo</a
+            >
+          </div>
+          <small>macOS 14 ou superior · Apple Silicon · Sem cadastro</small>
+          <small class="platforms">Versões para Windows e Linux em desenvolvimento.</small>
+        </div>
+        <figure id="produto">
+          <div class="view-switch" role="group" aria-label="Telas do Orbit">
+            <button type="button" data-view="orbit" aria-pressed="true">Início</button>
+            <button type="button" data-view="summary" aria-pressed="false">Resumo de atividades</button>
+          </div>
+          <a
+            id="preview"
+            href="assets/orbit-light.png"
+            target="_blank"
+            rel="noopener"
+            aria-label="Ampliar a tela do Orbit em nova aba"
+            ><img
+              id="screen"
+              src="assets/orbit-light.png"
+              width="2320"
+              height="1580"
+              alt="O Orbit destaca a pergunta sobre o frete no projeto Payflow e mostra o resumo do dia."
+          /></a>
+          <figcaption>
+            Tela do Orbit com dados de exemplo · Clique para ampliar
+          </figcaption>
+        </figure>
+      </section>
+      <section id="exemplo" class="split">
+        <div>
+          <em>Como funciona</em>
+          <h2>Da pergunta à resposta.</h2>
+          <p>
+            No projeto Payflow, você pediu ao Claude Code para ajustar os
+            reembolsos. Falta decidir se o frete entra na conta.
+          </p>
+          <p>Escolha uma opção para ver como ficaria sua resposta.</p>
+        </div>
+        <div class="demo">
+          <div class="meta">
+            <img src="assets/claude.png" width="24" alt="" />Claude Code
+            <b>·</b> Payflow <small>Simulação</small>
+          </div>
+          <h3>O reembolso parcial inclui o frete?</h3>
+          <p>Produto de R$ 80 e frete de R$ 12</p>
+          <div id="choices">
+            <button data-choice="92">Incluir o frete <span>→</span></button>
+            <button data-choice="80">
+              Devolver só o valor do produto <span>→</span>
+            </button>
+          </div>
+          <div id="answer" hidden>
+            <p id="result" role="status" tabindex="-1"></p>
+            <button id="again">↺ Escolher outra opção</button>
+          </div>
+        </div>
+      </section>
+      <div class="steps">
+        <div>
+          <h3>Encontre a pergunta</h3>
+          <p>
+            Veja o último pedido e o projeto de cada conversa que ficou sem
+            resposta.
+          </p>
+        </div>
+        <div>
+          <h3>Decida no seu tempo</h3>
+          <p>Copie uma das opções do agente ou adie a pergunta para depois.</p>
+        </div>
+        <div>
+          <h3>Retome no Terminal</h3>
+          <p>
+            Use “Retomar” para copiar o comando da sessão. Cole no Terminal e
+            responda por lá.
+          </p>
+        </div>
+      </div>
+      <section id="duvidas" class="split">
+        <h2>Dúvidas frequentes</h2>
+        <div>
+          <details>
+            <summary>O Orbit é mesmo gratuito?</summary>
+            <p>
+              Sim. Todos os recursos do Orbit são gratuitos, sem assinatura
+              ou limite de tempo. Você usa suas próprias contas do Claude Code
+              e do Codex, com os planos e as cotas de cada serviço.
+              Se quiser, pode <a href="#apoio">pagar um café ao desenvolvedor</a> via Pix. Você escolhe o valor.
+            </p>
+          </details>
+          <details>
+            <summary>Preciso conectar meus chats para testar?</summary>
+            <p>
+              Você pode começar com dados de exemplo. Quando quiser, escolha
+              “Conectar meus chats” para ler os históricos do Claude Code e do
+              Codex disponíveis no Mac.
+            </p>
+          </details>
+          <details>
+            <summary>Minhas conversas saem do Mac?</summary>
+            <p>
+              O histórico é lido no Mac. Em Histórico e privacidade, escolha por
+              quanto tempo guardar atividades e prévias ou mantenha tudo só em
+              memória. Enviar tarefas em Atividades usa os serviços dos agentes.
+              A consulta de limites pela internet é opcional e vem desligada.
+              <a href="#privacidade">Veja como o Orbit usa seus dados.</a>
+            </p>
+          </details>
+          <details>
+            <summary>Posso responder pelo Orbit?</summary>
+            <p>
+              Em conversas importadas, copie a opção e retome a sessão no
+              Terminal. Para uma tarefa criada em Atividades, envie a próxima
+              mensagem pelo próprio Orbit.
+            </p>
+          </details>
+          <details>
+            <summary>Como uso os dois agentes na mesma tarefa?</summary>
+            <p>
+              Em Atividades, escolha um projeto Git e ative Equipe. Cada agente
+              recebe uma pasta e uma branch a partir do último commit. Em
+              Worktrees, compare as versões lado a lado, resolva conflitos e
+              integre os arquivos aprovados sem abrir o Terminal. A equipe
+              compartilha pedidos e respostas e pode consumir a cota das suas contas.
+            </p>
+          </details>
+          <details>
+            <summary>Posso acompanhar e parar o trabalho de um agente?</summary>
+            <p>
+              Em Atividades, abra Alterações para consultar as edições
+              informadas por cada agente. Comandos de Terminal podem não
+              aparecer. Cancelar interrompe a execução local e as subtarefas,
+              preservando os arquivos já alterados.
+            </p>
+          </details>
+          <details>
+            <summary>Como acompanho o que foi feito?</summary>
+            <p>
+              Em Resumo, veja as atividades iniciadas no Orbit, quantas
+              terminaram e quais precisam de atenção. Filtre por projeto,
+              escolha um dia ou os últimos 7 ou 30 dias e exporte o relatório
+              em Markdown. As respostas dos chats aparecem separadamente.
+            </p>
+          </details>
+          <details>
+            <summary>Como reviso o que os agentes entregaram?</summary>
+            <p>
+              Em Atividades, abra Revisar para conferir resultados e falhas. Em
+              Alterações, marque cada arquivo revisado ou use Pedir ajuste. Os
+              comentários entram em um rascunho que você confere antes de
+              enviar.
+            </p>
+          </details>
+          <details>
+            <summary>Por que algumas conversas não aparecem?</summary>
+            <p>
+              O Orbit usa as sessões disponíveis em disco. Alguns registros só
+              têm título ou data. Os históricos da web do ChatGPT e do Claude
+              não são importados.
+            </p>
+          </details>
+          <details>
+            <summary>Quais Macs são compatíveis?</summary>
+            <p>
+              Esta versão requer macOS 14 Sonoma ou superior e chip Apple
+              Silicon (M1 ou mais recente). Consulte o menu Apple em “Sobre Este
+              Mac” para conferir seu modelo. Macs com processador Intel não são compatíveis.
+            </p>
+          </details>
+          <details>
+            <summary>Quando chegam as versões para Windows e Linux?</summary>
+            <p>
+              As duas versões estão em desenvolvimento. Ainda não há data de
+              lançamento. Você já pode <a href="#exemplo">experimentar a demonstração</a>
+              no navegador, sem instalar nada.
+            </p>
+          </details>
+        </div>
+      </section>
+      <section id="download">
+        <h2>Primeiro no Mac.</h2>
+        <p>Estamos preparando o download gratuito para macOS.<br />
+          Enquanto isso, experimente o Orbit no navegador com dados de exemplo.</p>
+        <a class="primary" href="#exemplo">Explorar exemplo</a>
+        <small>macOS 14 ou superior · Apple Silicon (M1 ou posterior)</small>
+        <small class="platforms">Versões para Windows e Linux em desenvolvimento.</small>
+      </section>
+      <section id="feedback">
+        <h2>Como foi usar o Orbit?</h2>
+        <p>Encontrou um bug ou tem uma sugestão? Conte o que aconteceu e qual versão do macOS você usa. Evite incluir conversas, chaves ou código privado.</p>
+        <a href="mailto:brenotolentino.dev@gmail.com?subject=Orbit%200.11%20para%20Mac%20%C2%B7%20Feedback&amp;body=Minha%20vers%C3%A3o%20do%20macOS%20%C3%A9%20%0A%0AO%20que%20eu%20tentei%20fazer%0A%0AO%20que%20aconteceu%0A%0AO%20que%20eu%20esperava%0A%0A">brenotolentino.dev@gmail.com</a>
+      </section>
+      <section id="apoio" aria-labelledby="coffee-title">
+        <svg class="coffee-art" width="116" height="106" viewBox="0 0 116 106" fill="none" aria-hidden="true">
+          <ellipse cx="55" cy="82" rx="42" ry="8" fill="currentColor" opacity=".09"/>
+          <g stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M24 41h56v13c0 16-11 26-28 26S24 70 24 54Z" fill="var(--bg)"/>
+            <path d="M80 45h6a10 10 0 0 1 0 20H78M15 81h76"/>
+            <path d="M40 31c5-8-6-8 0-17m12 17c7-9-7-10 0-22m12 22c5-8-6-8 0-17" opacity=".66"/>
+            <ellipse cx="52" cy="59" rx="14" ry="8" transform="rotate(-39 52 59)" stroke-width="3.6"/>
+          </g>
+          <circle cx="63" cy="50" r="4.5" fill="#619cff" stroke="var(--bg)" stroke-width="2"/>
+        </svg>
+        <div class="coffee-copy">
+          <em>Apoio voluntário via Pix</em>
+          <h2 id="coffee-title">Que tal me pagar um café?</h2>
+          <p>O Orbit é gratuito. Se quiser apoiar o desenvolvimento, você escolhe o valor.</p>
+          
+          <p id="pix-help" hidden>Escaneie o QR Code ou use o Pix Copia e Cola no app do seu banco.
+            Digite o valor e confira o destinatário antes de confirmar.</p>
+        </div>
+        <div class="coffee-action">
+          <small id="support-status">O Pix ainda não está disponível. Obrigado pelo interesse!</small>
+          <div id="pix" hidden>
+            <img id="pix-qr" width="200" height="200" alt="QR Code Pix de valor livre para apoiar o Orbit" />
+            <button id="copy-pix" type="button">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <rect x="8" y="8" width="13" height="13" rx="3" />
+                <path d="M5 16a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2"/>
+              </svg>
+              <span aria-live="polite">Copiar código Pix</span>
+            </button>
+            <textarea id="pix-code" readonly hidden rows="4" aria-label="Pix Copia e Cola"></textarea>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <a class="logo" href="#inicio" aria-label="Orbit"
+        ><svg
+          width="32"
+          height="32"
+          viewBox="0 0 36 36"
+          fill="none"
+          aria-hidden="true"
+        >
+          <g transform="rotate(-39 18 18)">
+            <ellipse
+              cx="18"
+              cy="18"
+              rx="16"
+              ry="10.5"
+              stroke="#8054ff"
+              stroke-width="6"
+            />
+            <path
+              d="M2 18a16 10.5 0 0 0 32 0"
+              stroke="#5725ea"
+              stroke-width="6"
+            />
+            <circle
+              cx="29"
+              cy="10"
+              r="5.4"
+              fill="#619cff"
+              stroke="var(--bg)"
+              stroke-width="2"
+            />
+          </g></svg
+        >orbit</a
+      >
+      <a href="#feedback">Feedback</a>
+      <a href="#privacidade">Privacidade</a>
+      <a href="#inicio">Voltar ao topo</a>
+    </footer>
+    <dialog id="privacidade" aria-labelledby="privacy-title">
+      <form method="dialog"><button aria-label="Fechar" autofocus>×</button></form>
+      <h2 id="privacy-title">Seus dados no Orbit</h2>
+      <h3>Site e demonstração</h3>
+      <p>Os exemplos são fictícios. A página salva a preferência de tema no navegador.
+        Não usamos rastreadores de publicidade. A hospedagem pode registrar acessos e downloads.</p>
+      <h3>Históricos no Mac</h3>
+      <p>Ao conectar suas conversas, o Orbit lê os registros locais dos agentes.
+        Prévias e atividades podem conter trechos de código, mensagens e caminhos de arquivos.
+        Por padrão, ficam no Mac sem exclusão automática. Em <strong>Histórico e privacidade</strong>,
+        defina um prazo ou escolha manter os dados só em memória. A limpeza do Orbit preserva os originais dos agentes.</p>
+      <h3>Serviços externos</h3>
+      <p>Ao executar tarefas, os agentes podem enviar pedidos e conteúdo do projeto aos respectivos provedores.
+        O modo Equipe compartilha contexto entre agentes. A consulta online de limites é opcional e começa desligada.</p>
+      <h3>Apoio via Pix</h3>
+      <p>O pagamento acontece no app do banco. O Orbit não coleta dados bancários nem recebe confirmações de pagamento.</p>
+    </dialog>
+    <script src="assets/offer.js"></script>
+    <script>
+      const byId = (id) => document.getElementById(id);
+      const root = document.documentElement;
+      const privacy = byId("privacidade");
+      function showPrivacy() {
+        if (location.hash === "#privacidade" && !privacy.open) privacy.showModal();
+        else if (location.hash !== "#privacidade" && privacy.open) privacy.close();
+      }
+      window.addEventListener("hashchange", showPrivacy);
+      privacy.addEventListener("close", () => {
+        if (location.hash === "#privacidade") history.replaceState(null, "", location.href.split("#")[0]);
+      });
+      showPrivacy();
+      const verify = byId("verify-dmg");
+      verify?.addEventListener("change", async () => {
+        const file = verify.files[0];
+        const status = byId("verify-status");
+        if (!file) { status.textContent = ""; return; }
+        const mismatch = "O arquivo não corresponde a esta versão. Não instale essa cópia.";
+        if (file.size > 64 * 1024 * 1024) { status.textContent = mismatch; return; }
+        verify.disabled = true;
+        status.textContent = "Conferindo o arquivo…";
+        try {
+          const bytes = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+          const hash = Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("");
+          status.textContent = hash === byId("sha256").textContent
+            ? "SHA-256 confirmado. O arquivo corresponde a esta versão." : mismatch;
+        } catch {
+          status.textContent = "Não foi possível verificar neste navegador. Compare o SHA-256 antes de instalar.";
+        } finally {
+          verify.disabled = false;
+          verify.value = "";
+        }
+      });
+      const pix = window.orbitOffer;
+      if (typeof pix?.code === "string" && /^000201.+6304[0-9A-Fa-f]{4}$/.test(pix.code)
+          && typeof pix.png === "string" && pix.png.startsWith("iVBORw0KGgo")) {
+        const qr = byId("pix-qr");
+        qr.onload = () => {
+          byId("support-status").hidden = true;
+          byId("pix").hidden = byId("pix-help").hidden = false;
+        };
+        qr.src = "data:image/png;base64," + pix.png;
+        const label = byId("copy-pix").querySelector("span");
+        const field = byId("pix-code");
+        let reset;
+        byId("copy-pix").addEventListener("click", async () => {
+          clearTimeout(reset);
+          try {
+            await navigator.clipboard.writeText(pix.code);
+            field.hidden = true;
+            label.textContent = "Código copiado";
+            reset = setTimeout(() => label.textContent = "Copiar código Pix", 3000);
+          } catch {
+            field.value = pix.code;
+            field.hidden = false;
+            field.focus();
+            field.select();
+            label.textContent = "Copie o código abaixo";
+          }
+        });
+      }
+      let screen = "orbit";
+      const switchers = document.querySelectorAll("[data-view]");
+      function displayScreen() {
+        const path = "assets/" + screen + "-" + root.dataset.mode + ".png";
+        byId("screen").src = byId("preview").href = path;
+        byId("screen").alt = screen === "orbit"
+          ? "O Orbit destaca a pergunta sobre o frete no projeto Payflow."
+          : "Resumo do Orbit com atividades concluídas, em andamento, aguardando resposta e com falha.";
+        for (const button of switchers) {
+          button.setAttribute("aria-pressed", String(button.dataset.view === screen));
+        }
+      }
+      for (const button of switchers) {
+        button.onclick = () => { screen = button.dataset.view; displayScreen(); };
+      }
+      function theme(dark) {
+        root.dataset.mode = dark ? "dark" : "light";
+        displayScreen();
+        byId("appearance").setAttribute(
+          "aria-label",
+          dark ? "Usar tema claro" : "Usar tema escuro",
+        );
+      }
+      theme(
+        root.dataset.mode
+          ? root.dataset.mode === "dark"
+          : matchMedia("(prefers-color-scheme: dark)").matches,
+      );
+      byId("appearance").onclick = () => {
+        theme(root.dataset.mode !== "dark");
+        try {
+          localStorage.setItem("orbit.mode", root.dataset.mode);
+        } catch {}
+      };
+      const menu = byId("menu"),
+        nav = byId("nav");
+      function toggleMenu(open) {
+        nav.classList.toggle("open", open);
+        menu.setAttribute("aria-expanded", String(open));
+      }
+      document.addEventListener("click", (e) =>
+        toggleMenu(menu.contains(e.target) && !nav.classList.contains("open")),
+      );
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && nav.classList.contains("open")) {
+          toggleMenu(false);
+          menu.focus();
+        }
+      });
+      let selected;
+      document.querySelectorAll("[data-choice]").forEach(
+        (button) =>
+          (button.onclick = () => {
+            selected = button;
+            byId("result").textContent =
+              button.dataset.choice === "92"
+                ? "Inclua o frete. O reembolso total fica em R$ 92."
+                : "Devolva apenas R$ 80 pelo produto. Mantenha o frete fora do reembolso.";
+            byId("choices").hidden = true;
+            byId("answer").hidden = false;
+            byId("result").focus({ preventScroll: true });
+          }),
+      );
+      byId("again").onclick = () => {
+        byId("choices").hidden = false;
+        byId("answer").hidden = true;
+        selected.focus({ preventScroll: true });
+      };
+    </script>
+  </body>
+</html>

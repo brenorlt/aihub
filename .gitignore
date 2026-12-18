@@ -1,0 +1,12 @@
+.DS_Store
+node_modules/
+.build/
+*.app/
+.vercel/
+
+# Builds e releases antigos (gerados pelos scripts de macos/)
+macos/*.zip
+dist/*.zip
+
+# Projeto do provedor antigo (Sites), com Git próprio
+orbit-site/

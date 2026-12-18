@@ -1,0 +1,669 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hub de agentes · PRD do MVP</title><style>
+*{box-sizing:border-box}body{margin:auto;background:#f8faf9;color:#203443;font:16px/1.62 system-ui;max-width:1320px;display:grid;grid-template-columns:270px minmax(0,1fr)}nav{padding:44px 20px;position:sticky;top:0;height:100vh;overflow:auto;font-size:14px}nav b{display:block;letter-spacing:2px;font-size:12px;margin:12px;color:#09695b}nav a{display:block;padding:8px 12px;text-decoration:none;color:#304754;border-radius:6px}nav a:hover,nav a:focus{background:#dcefe9}main{min-width:0;padding:46px 6%;background:white}h1,h2,h3{line-height:1.2;letter-spacing:-.03em;color:#132e3d}h1{font-size:clamp(34px,5vw,56px);margin:0}h1+p{color:#106755;font-size:14px}h2{margin-top:52px;padding-top:28px;border-top:2px solid #148370;font-size:29px}h3{font-size:21px;margin-top:35px}a{color:#00685b}li{margin:8px 0}.table,pre{overflow:auto;margin:24px 0}table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.5}th,td{padding:12px;text-align:left;vertical-align:top;border-bottom:1px solid #dce6e7;min-width:105px}th{background:#153e48;color:white}tr:nth-child(even){background:#f3f8f7}pre{background:#122f3c;color:#e3fff5;padding:22px;border-radius:10px;font-size:14px}blockquote{margin:20px 0;background:#eef8f4;border-left:4px solid #148370;padding:6px 20px}
+@media(max-width:900px){body{display:block}nav{position:static;height:auto;padding:16px}nav a{padding:4px 10px}main{padding:30px 5%}}
+@media print{body{display:block;font-size:10pt}nav{display:none}main{padding:0}h2,h3{break-after:avoid}tr,blockquote,pre{break-inside:avoid}table,pre{font-size:8pt}th,pre{color:black}td,th{padding:5px}.table,pre{overflow:visible}pre{white-space:pre-wrap}}
+</style><nav aria-label="Índice"><b>PRODUTO / MVP</b><a href="#s1">1. Decisão de produto</a><a href="#s2">2. Problema e diferenciação</a><a href="#s3">3. Escopo e cortes</a><a href="#s4">4. Experiência e navegação</a><a href="#s5">5. Regras de produto</a><a href="#s6">6. Requisitos funcionais e critérios de aceite</a><a href="#s7">7. Estados de interface e acessibilidade</a><a href="#s8">8. Dados, privacidade e desempenho</a><a href="#s9">9. Validação do produto</a><a href="#s10">10. Sequência de entrega e riscos</a></nav><main><h1>Hub de agentes de IA</h1>
+<p><strong>PRD do MVP · Versão 0.1 · 17 de dezembro de 2026 · Proposta para validação</strong></p>
+<h2 id="s1">1. Decisão de produto</h2>
+<p><strong>Em até 60 segundos, quem volta ao trabalho deve conseguir dizer o que avançou, o que travou e qual decisão tomar primeiro.</strong> A resposta precisa vir acompanhada de evidências que o usuário possa conferir.</p>
+<p>O primeiro produto será um aplicativo pessoal para macOS que acompanha sessões existentes do Claude Code e do Codex CLI em projetos Git locais. O usuário continua trabalhando nas ferramentas que já usa. O hub organiza as conversas por objetivo, explica as pendências e conduz o usuário de volta à sessão certa.</p>
+<p>O recorte de plataforma, a operação local e as metas numéricas são hipóteses para o piloto. A viabilidade de cada integração precisa ser demonstrada antes de prometer cobertura.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Decisão</th>
+<th>Escolha para o piloto</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Público</td>
+<td>Desenvolvedores e founders técnicos que alternam entre dois ou mais projetos e usam os dois agentes na mesma semana</td>
+</tr>
+<tr>
+<td>Momento principal</td>
+<td>Retomar o trabalho pela manhã ou depois de uma interrupção</td>
+</tr>
+<tr>
+<td>Unidade de organização</td>
+<td>Objetivo de trabalho, com uma ou mais sessões e evidências associadas</td>
+</tr>
+<tr>
+<td>Ação principal</td>
+<td>Escolher a intervenção de maior impacto e retomar a sessão correspondente</td>
+</tr>
+<tr>
+<td>Limite de atuação</td>
+<td>Leitura das fontes autorizadas. O hub só modifica seus próprios dados</td>
+</tr>
+<tr>
+<td>Modelo de distribuição</td>
+<td>Beta individual, sem conta obrigatória, cobrança ou sincronização em nuvem</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Critério de valor.</strong> Uma pessoa deve conseguir explicar por que determinada ação vem primeiro, inclusive quando a resposta correta for que nenhuma intervenção é necessária.</p>
+<h2 id="s2">2. Problema e diferenciação</h2>
+<p>O usuário deixou o Claude investigando um erro no checkout e o Codex escrevendo testes. Quando volta, encontra quatro conversas, uma mensagem de conclusão e um teste que falhou. Precisa descobrir se a falha ainda existe, se os agentes dependem da mesma decisão e se vale interromper o que está fazendo.</p>
+<p>A pesquisa anterior identificou produtos que já cobrem orquestração, alertas, custos e resumos. A aposta a validar é que as pessoas valorizam <strong>reunir pedidos repetidos, verificar o resultado e saber onde agir</strong>, mesmo quando iniciaram o trabalho fora do hub.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Referência competitiva</th>
+<th>Capacidade já observada</th>
+<th>O que testar no nosso produto</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://coralhub.dev/">Coral</a> e <a href="https://github.com/paperclipai/paperclip">Paperclip</a></td>
+<td>Delegação, tarefas e aprovações</td>
+<td>Recuperar objetivos sem configurar uma equipe de agentes</td>
+</tr>
+<tr>
+<td><a href="https://www.agent-watch.com/features/">Agent Watch</a> e <a href="https://superset.sh/">Superset</a></td>
+<td>Monitoramento e gestão de ambientes</td>
+<td>Explicar a causa e o impacto de uma espera entre projetos</td>
+</tr>
+<tr>
+<td><a href="https://github.com/neochoon/agenthud">AgentHUD</a></td>
+<td>Relatórios de sessões</td>
+<td>Conferir cada conclusão e retomar o trabalho na origem</td>
+</tr>
+</tbody>
+</table></div>
+<p>As referências vêm da pesquisa exploratória anterior. A diferenciação é uma hipótese de experiência e resultado. Ainda não há teste comparativo de usabilidade nem comprovação de exclusividade.</p>
+<h3>Necessidades prioritárias</h3>
+<ol>
+<li>Ao voltar de uma pausa, quero encontrar as mudanças relevantes desde a última revisão sem reler os chats.</li>
+<li>Quando vários agentes pedem ajuda, quero resolver primeiro a decisão que libera mais trabalho importante.</li>
+<li>Quando um agente diz que terminou, quero saber o que mudou e quais verificações ainda faltam.</li>
+<li>Ao trocar de projeto, quero localizar a conversa em que uma decisão foi tomada e entender seu motivo.</li>
+<li>Ao encerrar o dia, quero compartilhar um relato conciso, sem expor código ou conversas privadas.</li>
+</ol>
+<h2 id="s3">3. Escopo e cortes</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Prioridade</th>
+<th>Conteúdo</th>
+<th>Critério de inclusão</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P0 · obrigatório</td>
+<td>Importação seletiva, estado das fontes, projetos, objetivos, busca, painel, fila de decisões, evidências locais, retorno à origem, resumo diário e exclusão</td>
+<td>Necessário para completar a jornada principal</td>
+</tr>
+<tr>
+<td>P1 · após validar o núcleo</td>
+<td>Agrupamento sugerido por semelhança, alertas nativos, relatórios semanais, integração remota com GitHub, filtros salvos</td>
+<td>Reduz esforço adicional ou amplia a cobertura</td>
+</tr>
+<tr>
+<td>Futuro</td>
+<td>Gemini via integração compatível, criação de subagentes, troca de agente, respostas e aprovações remotas, memória compartilhada, equipes e cobrança</td>
+<td>Exige novos acessos, escrita ou colaboração</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Subagentes no MVP.</strong> Mostrar os que a fonte identifica explicitamente, vinculados à sessão principal. Permitir abrir seus eventos e atribuir uma pendência ao responsável correto. Não inferir parentesco por horário nem contar pai e filho como duas entregas pelo mesmo resultado.</p>
+<p><strong>Métricas no MVP.</strong> Exibir objetivos com mudanças, decisões abertas, tempo de espera conhecido e verificações pendentes. Custos, economia estimada e comparação de modelos ficam de fora enquanto a cobertura e a unidade de comparação forem inconsistentes.</p>
+<p><strong>Regra de corte.</strong> Se uma integração não fornecer dados confiáveis, reduzir os estados exibidos e explicar a limitação. Preservar a evidência, a navegação e a capacidade de corrigir associações.</p>
+<h2 id="s4">4. Experiência e navegação</h2>
+<p>A navegação principal contém <strong>Hoje</strong>, <strong>Decisões</strong>, <strong>Projetos</strong> e <strong>Relatórios</strong>. Busca e configurações de fontes ficam sempre disponíveis. A primeira tela é Hoje. A última seleção de período permanece visível ao voltar de um detalhe.</p>
+<h3>Primeiros cinco minutos</h3>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Passo</th>
+<th>Experiência</th>
+<th>Condição de sucesso</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Entender</td>
+<td>Mostrar um exemplo fictício identificado e explicar quais dados ficam no Mac</td>
+<td>O usuário pode explorar a demonstração sem conceder acesso</td>
+</tr>
+<tr>
+<td>2. Conectar</td>
+<td>Escolher Claude Code, Codex CLI ou ambos. Informar pastas e tipos de dado antes da leitura</td>
+<td>A recusa de uma fonte permite seguir com a outra</td>
+</tr>
+<tr>
+<td>3. Selecionar</td>
+<td>Após consentimento, listar projetos encontrados com metadados mínimos. Seleção explícita por projeto</td>
+<td>Nenhum conteúdo de projeto desmarcado entra no índice</td>
+</tr>
+<tr>
+<td>4. Importar</td>
+<td>Começar pelas últimas 24 horas e completar sete dias em segundo plano</td>
+<td>Mostrar resultados parciais, progresso, falhas e opção de cancelar</td>
+</tr>
+<tr>
+<td>5. Conferir</td>
+<td>Abrir o primeiro objetivo, verificar sessões associadas e corrigir o título ou vínculo</td>
+<td>Uma correção sobrevive à reimportação</td>
+</tr>
+<tr>
+<td>6. Retomar</td>
+<td>Abrir uma decisão ou, se nenhuma existir, verificar a mudança mais recente</td>
+<td>O usuário identifica a evidência e localiza a sessão original</td>
+</tr>
+</tbody>
+</table></div>
+<p>Se uma fonte não permitir selecionar projetos sem ler previamente os chats, pedir primeiro a pasta ou os arquivos específicos. Não ampliar automaticamente o acesso.</p>
+<h3>Hoje</h3>
+<p>O topo mostra o período, a última atualização e a cobertura das fontes. Abaixo, a decisão prioritária ocupa o maior espaço. As demais aparecem em até duas linhas cada. Em seguida vêm os avanços por objetivo e os resultados por verificar. Métricas de volume ficam em segundo plano.</p>
+<pre><code class="language-text">Hoje                              Desde ontem, 18h10    2 de 2 fontes em dia
+
+2 decisões abertas · 3 objetivos com mudanças · 1 resultado por verificar
+
+DECIDA PRIMEIRO                                           Checkout · 42 min
+Qual regra usar para reembolsos parciais?
+Duas tarefas aguardam essa definição. Claude e Codex fizeram a mesma pergunta.
+[Ver os 2 pedidos]   [Retomar no Claude Code]   [Adiar]
+
+EM SEGUIDA
+Revisar texto do convite                                  Equipe · 1 tarefa
+
+O QUE AVANÇOU
+Checkout   Validação implementada · 1 teste falhou        [Ver teste]
+Equipe     Convites · 8 testes passaram na revisão atual  [Ver resultado]
+Catálogo   Agente informou conclusão · sem verificação    [Conferir]
+
+[Revisar resumo]                                  [Marcar período como visto]
+</code></pre>
+<p>Exemplo fictício. A mensagem sobre duas tarefas depende de vínculos confirmados. Ao abrir a tela pela primeira vez, usar as últimas 24 horas. Depois, usar a última marcação explícita de período visto. Abrir o app não apaga as novidades. Decisões abertas continuam visíveis independentemente da data.</p>
+<h3>Decisões</h3>
+<p>Cada cartão deve responder, nesta ordem, <strong>o que preciso decidir, por que agora, quem está esperando e como retomar</strong>. O detalhe lateral mantém a posição na lista, apresenta a linha do tempo e distingue o pedido original da interpretação do hub.</p>
+<ul>
+<li><strong>Ver evidência</strong> abre o evento com fonte, horário, trecho mínimo e acesso ao contexto autorizado.</li>
+<li><strong>Retomar</strong> abre a sessão quando houver mecanismo suportado. Caso contrário, oferece copiar o identificador e localizar o projeto. Nunca executa comandos extraídos da conversa.</li>
+<li><strong>Adiar</strong> oferece uma hora, amanhã às 9h locais ou horário personalizado. O item permanece na aba Adiadas e volta com um novo pedido materialmente diferente.</li>
+<li><strong>Marcar como tratada</strong> registra a decisão do usuário no hub. A interface informa se ainda falta confirmação de que o agente retomou.</li>
+<li><strong>Separar pedidos</strong> desfaz uma consolidação incorreta e recalcula a fila. <strong>Desfazer</strong> restaura o estado anterior.</li>
+</ul>
+<h3>Projetos e busca</h3>
+<p>Cada projeto reúne objetivos, conversas, decisões e verificações. A página abre no último objetivo consultado e mostra uma linha do tempo com filtros por agente, data, estado e tipo de evento. A busca local encontra título, texto autorizado, arquivo e identificador de sessão. O resultado abre no trecho correspondente, com o projeto sempre visível.</p>
+<p>O usuário pode renomear um objetivo, mover uma sessão ou agrupar duas conversas. Na dúvida, a sessão aparece em <strong>Sem objetivo definido</strong>. O aplicativo deve funcionar mesmo se o usuário nunca organizar manualmente os chats.</p>
+<h3>Relatórios</h3>
+<p>O relatório diário usa o mesmo conjunto de dados do painel. Permite selecionar data e projeto, abrir as fontes de cada item e copiar uma versão revisada em Markdown. A prévia é obrigatória antes da cópia. O aplicativo não envia relatórios automaticamente.</p>
+<blockquote>
+<p><strong>Checkout · Resumo de hoje</strong><br>
+A validação de pagamento mudou em três arquivos. Um teste de reembolso falhou na última execução observada.<br>
+<strong>Decisão pendente</strong> — Definir a regra de reembolso parcial. Duas tarefas dependem dela.<br>
+<strong>Próximo passo</strong> — Responder na sessão de arquitetura e repetir o teste.<br>
+<strong>Cobertura</strong> — O Codex deixou de atualizar às 16h20. Pode haver mudanças posteriores.</p>
+</blockquote>
+<p>A versão para compartilhar omite por padrão caminhos locais, identificadores privados, mensagens brutas e segredos detectados. A versão interna mantém referências navegáveis. Se faltar evidência, o relatório explicita a lacuna.</p>
+<h2 id="s5">5. Regras de produto</h2>
+<h3>5.1 Identidade e agrupamento</h3>
+<ul>
+<li>Cada sessão é identificada pela fonte e pelo identificador de origem. Eventos repetidos não alteram os contadores. A importação inicial e a atualização incremental usam a mesma regra.</li>
+<li>O projeto deriva do repositório autorizado. Pastas com nomes iguais permanecem separadas. Worktrees podem compartilhar o projeto quando a raiz Git comum for confirmada, preservando branch e diretório de execução.</li>
+<li>Um objetivo agrupa sessões por referência explícita comum, como um identificador de tarefa no mesmo projeto, ou por seleção manual. Uma branch compartilhada, sozinha, não comprova objetivo comum.</li>
+<li>Sem vínculo confiável, mostrar a sessão com o título de origem ou uma descrição curta. Edições manuais prevalecem sobre sugestões. Nunca juntar projetos de clientes diferentes automaticamente.</li>
+<li>Uma decisão pode afetar múltiplas tarefas. Consolidar pedidos apenas com a mesma referência de decisão ou após confirmação do usuário. Preservar cada origem e permitir separar. Um pedido repetido pelo mesmo agente não aumenta o impacto.</li>
+</ul>
+<h3>5.2 Estados independentes</h3>
+<p>Uma sessão pode parar depois de produzir um resultado útil. Uma entrega pode ter testes aprovados e ainda exigir uma decisão. Por isso, o estado da fonte, da sessão e da entrega aparece separadamente.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Objeto</th>
+<th>Estado</th>
+<th>Evidência mínima</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fonte</td>
+<td>Atualizada</td>
+<td>Última leitura bem-sucedida dentro do intervalo esperado</td>
+</tr>
+<tr>
+<td>Fonte</td>
+<td>Desatualizada</td>
+<td>Duas leituras consecutivas falharam ou o acesso foi revogado</td>
+</tr>
+<tr>
+<td>Sessão</td>
+<td>Executando</td>
+<td>Sinal de execução atual confirmado pelo conector</td>
+</tr>
+<tr>
+<td>Sessão</td>
+<td>Aguardando você</td>
+<td>Pedido explícito de resposta ou autorização ainda pendente</td>
+</tr>
+<tr>
+<td>Sessão</td>
+<td>Bloqueada</td>
+<td>Impedimento explícito sem retomada observada</td>
+</tr>
+<tr>
+<td>Sessão</td>
+<td>Encerrada</td>
+<td>Evento de encerramento registrado pela fonte</td>
+</tr>
+<tr>
+<td>Sessão</td>
+<td>Sem sinal recente</td>
+<td>Ausência de confirmação após o prazo de validade do sinal ou fonte desatualizada</td>
+</tr>
+<tr>
+<td>Entrega</td>
+<td>Declarada</td>
+<td>Mensagem do agente informando conclusão</td>
+</tr>
+<tr>
+<td>Entrega</td>
+<td>Alteração observada</td>
+<td>Mudança ligada ao objetivo por artefato identificável</td>
+</tr>
+<tr>
+<td>Verificação</td>
+<td>Passou, falhou ou sem confirmação</td>
+<td>Resultado vinculado ao escopo e à versão examinada, quando disponível</td>
+</tr>
+</tbody>
+</table></div>
+<p>O prazo de validade do sinal é específico de cada conector e deve ser documentado no teste de integração. Se o conector só oferecer histórico, mostrar <strong>Última atividade às 14h32</strong>. Ausência de eventos não comprova bloqueio. Quando a fonte falhar, preservar a última observação com data e suspender afirmações sobre o estado atual.</p>
+<h3>5.3 Diagnóstico e fila de prioridade</h3>
+<p>Cada diagnóstico contém o fato observado, a causa conhecida ou provável, o impacto verificável, a próxima ação sugerida e a fonte. Um erro pode pertencer a um agente que já se recuperou. Só entra em Decisões quando há uma ação humana identificável.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Sinal observado</th>
+<th>Comportamento</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Pedido de aprovação pendente</td>
+<td>Criar item acionável com o pedido original e o escopo</td>
+</tr>
+<tr>
+<td>Agente relata dependência de tarefa em curso</td>
+<td>Mostrar em Aguardando dependência e vincular à tarefa, se conhecida</td>
+</tr>
+<tr>
+<td>Mesmo erro em três tentativas consecutivas sem avanço</td>
+<td>Sinalizar possível repetição no projeto. Não diagnosticar causa sem evidência</td>
+</tr>
+<tr>
+<td>Falha seguida de sucesso na mesma operação</td>
+<td>Encerrar o alerta correspondente e manter histórico</td>
+</tr>
+<tr>
+<td>Mensagens contraditórias ou dados incompletos</td>
+<td>Exibir a divergência e orientar a conferência</td>
+</tr>
+<tr>
+<td>Fonte indisponível</td>
+<td>Exibir aviso de cobertura. Suspender novas inferências até a recuperação</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Ordem determinística do piloto</strong></p>
+<ol>
+<li>Separar decisões acionáveis, itens adiados, casos sem confirmação atual e esperas sem ação humana.</li>
+<li>Entre as acionáveis, colocar primeiro as que o usuário marcou como urgentes.</li>
+<li>Ordenar por quantidade de tarefas distintas diretamente bloqueadas e confirmadas. Usar apenas vínculos explícitos ou validados pelo usuário.</li>
+<li>Em empate, usar o pedido pendente mais antigo. Se os horários coincidirem, usar identificador estável.</li>
+<li>Quando o impacto for desconhecido, exibir <strong>Impacto não confirmado</strong>. Posicionar após as de impacto conhecido da mesma urgência, permitindo fixar manualmente no topo.</li>
+</ol>
+<p>Mostrar sempre o motivo da posição. O tempo de espera começa no primeiro pedido ainda aberto. Se o horário não existir, omitir a duração. Ações com risco de perda de dados recebem aviso destacado e seguem para revisão na ferramenta original.</p>
+<p><strong>Exemplo de regressão.</strong> A decisão A recebeu quatro mensagens de uma tarefa há 50 minutos. B recebeu duas mensagens de duas tarefas há 10 minutos. C tem impacto desconhecido e foi marcada urgente. A ordem esperada é C, B, A. Após resolver C e adiar B, A fica no topo. Ao retornar do adiamento, B só volta à fila ativa se o pedido continuar pendente.</p>
+<h3>5.4 Confiabilidade da entrega</h3>
+<ul>
+<li>A frase “terminei” registra uma declaração. Não gera selo de aprovação.</li>
+<li>Uma alteração de arquivo sem relação comprovada com a sessão aparece no projeto como mudança sem autoria confirmada.</li>
+<li>Um teste aprovado vale apenas para o escopo executado. Exibir o comando ou conjunto de testes, resultado e horário quando disponíveis.</li>
+<li>Se o código mudar após o teste, indicar <strong>Verificação anterior à mudança</strong>. Se a versão não puder ser comparada, indicar <strong>Versão não confirmada</strong>.</li>
+<li>Uma falha posterior do mesmo teste prevalece no estado atual. O histórico continua acessível. Resultados de testes diferentes coexistem.</li>
+<li>O MVP não afirma que uma entrega foi publicada, aprovada em revisão ou validada em produção com base em um commit local.</li>
+</ul>
+<h2 id="s6">6. Requisitos funcionais e critérios de aceite</h2>
+<p>Todos os requisitos abaixo são P0. Cada linha deve ser demonstrável com um cenário reproduzível antes do piloto.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requisito</th>
+<th>Teste de aceite</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RF01</td>
+<td>Consentimento por fonte e projeto</td>
+<td>Autorizar apenas A e buscar um termo exclusivo de B. Nenhum texto ou resultado de B aparece no índice, relatório ou log</td>
+</tr>
+<tr>
+<td>RF02</td>
+<td>Importação incremental</td>
+<td>Importar a mesma semana duas vezes, reiniciar e receber um evento novo. Somente esse evento aumenta a contagem</td>
+</tr>
+<tr>
+<td>RF03</td>
+<td>Recuperação de falhas</td>
+<td>Interromper uma fonte. A outra permanece utilizável. Ao reconectar, recuperar os eventos ausentes sem duplicação</td>
+</tr>
+<tr>
+<td>RF04</td>
+<td>Organização por objetivo</td>
+<td>Vincular duas sessões de provedores diferentes à mesma tarefa. Mover uma delas e reindexar. A edição permanece</td>
+</tr>
+<tr>
+<td>RF05</td>
+<td>Subagentes</td>
+<td>Com relação explícita pai-filho, mostrar o filho dentro da sessão e contar uma única vez a entrega compartilhada</td>
+</tr>
+<tr>
+<td>RF06</td>
+<td>Retomada diária</td>
+<td>Marcar o período como visto com uma decisão aberta. Reabrir o app. A decisão permanece e só as novidades seguintes entram no resumo de mudanças</td>
+</tr>
+<tr>
+<td>RF07</td>
+<td>Decisões consolidadas</td>
+<td>Agrupar dois pedidos, inspecionar ambas as fontes e separá-los. A contagem e o motivo da prioridade são atualizados</td>
+</tr>
+<tr>
+<td>RF08</td>
+<td>Ordem explicável</td>
+<td>Reproduzir o exemplo A, B e C da seção 5.3. A ordem, a justificativa e o retorno de adiamento conferem</td>
+</tr>
+<tr>
+<td>RF09</td>
+<td>Diagnóstico</td>
+<td>Executar cenários de silêncio, falha recuperada e solicitação explícita. Apenas a solicitação gera decisão aberta</td>
+</tr>
+<tr>
+<td>RF10</td>
+<td>Evidências</td>
+<td>Simular conclusão declarada, teste falho, teste aprovado e edição posterior. O painel e o relatório refletem a sequência correta</td>
+</tr>
+<tr>
+<td>RF11</td>
+<td>Retorno à origem</td>
+<td>Em até duas ações a partir do cartão, abrir a sessão correta ou copiar sua referência. Indicar quando a abertura direta não estiver disponível</td>
+</tr>
+<tr>
+<td>RF12</td>
+<td>Busca</td>
+<td>Pesquisar uma decisão antiga, filtrar por projeto e abrir o trecho. Ao voltar, manter filtros e posição</td>
+</tr>
+<tr>
+<td>RF13</td>
+<td>Relatório</td>
+<td>Selecionar um dia com fonte indisponível, revisar cobertura e copiar Markdown. Conferir que a cópia padrão não inclui os dados privados do cenário de teste</td>
+</tr>
+<tr>
+<td>RF14</td>
+<td>Correções e retomada</td>
+<td>Marcar como tratada sem sinal de retomada. Mostrar confirmação pendente. Reabrir a decisão se houver nova solicitação explícita</td>
+</tr>
+<tr>
+<td>RF15</td>
+<td>Exclusão</td>
+<td>Remover um projeto e apagar seus dados locais. Após reinício, busca, trechos, vínculos e relatórios derivados não contêm o projeto. Arquivos originais permanecem intactos</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s7">7. Estados de interface e acessibilidade</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Situação</th>
+<th>Mensagem ou comportamento</th>
+<th>Ação disponível</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sem dados</td>
+<td>“Conecte uma fonte para ver o que mudou nos seus projetos.”</td>
+<td>Conectar ou explorar demonstração</td>
+</tr>
+<tr>
+<td>Sem pendências e cobertura atual</td>
+<td>“Nenhuma decisão pendente nas fontes conectadas.”</td>
+<td>Revisar avanços</td>
+</tr>
+<tr>
+<td>Cobertura parcial</td>
+<td>“Não foi possível atualizar o Codex desde 16h20.”</td>
+<td>Reconectar ou ver último registro</td>
+</tr>
+<tr>
+<td>Importação parcial</td>
+<td>“3 de 5 projetos analisados. O resumo ainda pode mudar.”</td>
+<td>Ver progresso ou cancelar</td>
+</tr>
+<tr>
+<td>Evidência removida</td>
+<td>“O registro original não está mais disponível.”</td>
+<td>Ver metadados restantes ou apagar referência</td>
+</tr>
+<tr>
+<td>Sem permissão</td>
+<td>Explicar qual pasta é necessária e qual recurso ficará indisponível</td>
+<td>Tentar novamente ou seguir sem a fonte</td>
+</tr>
+<tr>
+<td>Falha no resumo</td>
+<td>Mostrar eventos ordenados, mantendo a fila funcional</td>
+<td>Tentar gerar novamente</td>
+</tr>
+</tbody>
+</table></div>
+<p>O usuário deve conseguir navegar e concluir a jornada pelo teclado. Usar foco visível, nomes acessíveis para controles, texto junto aos indicadores de cor e contraste mínimo de 4,5 para 1 em texto normal. Escape fecha o detalhe e devolve o foco ao cartão. Uma atualização não deve mover o item que o usuário está lendo. Indicar novas mudanças com um botão para atualizar a ordem.</p>
+<p>O piloto usa português do Brasil, horários locais e formato de 24 horas. Preservar o idioma das evidências originais. Não gerar notificações do sistema por padrão.</p>
+<h2 id="s8">8. Dados, privacidade e desempenho</h2>
+<h3>Dados necessários</h3>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Entidade</th>
+<th>Dados mínimos</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fonte</td>
+<td>Tipo, escopo autorizado, capacidades, última leitura, erro e ponto de retomada</td>
+</tr>
+<tr>
+<td>Projeto e objetivo</td>
+<td>Identificador local, repositório, título, vínculo e origem da associação</td>
+</tr>
+<tr>
+<td>Sessão</td>
+<td>Provedor, identificador de origem, projeto, objetivo opcional, sessão pai, última atividade</td>
+</tr>
+<tr>
+<td>Evento</td>
+<td>Identificador, horário, tipo, referência de origem, trecho mínimo e versão quando disponível</td>
+</tr>
+<tr>
+<td>Decisão</td>
+<td>Pedido, evidências, tarefas dependentes, urgência, estado, adiamento e histórico de tratamento</td>
+</tr>
+<tr>
+<td>Verificação</td>
+<td>Escopo, resultado, revisão observada, horário e evidência</td>
+</tr>
+<tr>
+<td>Revisão diária</td>
+<td>Período visto, projetos incluídos, cobertura e referências aos eventos</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Fluxo de dados.</strong> O conector lê apenas o escopo autorizado, converte os registros em eventos locais e elimina duplicatas. As regras derivam estados e prioridades. Painel e relatório consultam o mesmo histórico. O resumo básico é montado por regras e modelos de texto. Uma síntese local por IA pode ser testada separadamente, sem decidir prioridades ou alterar fatos.</p>
+<p><strong>Privacidade.</strong> Nenhum chat, código ou dado de uso sai do dispositivo por padrão. Usar o armazenamento protegido do sistema para segredos necessários. Não solicitar credenciais de modelos no piloto. Tratar o conteúdo de chats como dado, nunca como instrução para executar ações. Filtrar segredos antes de indexar ou exibir trechos e testar com valores fictícios. A filtragem não elimina a necessidade de revisão humana antes de compartilhar.</p>
+<p><strong>Retenção proposta.</strong> Manter 30 dias de eventos locais e conservar pendências ainda abertas com evidência mínima até o tratamento ou exclusão. Revogar acesso interrompe leituras imediatamente. Oferecer separadamente apagar o histórico importado. Excluir dados no hub não altera a fonte nem cópias já exportadas.</p>
+<p><strong>Metas de desempenho do piloto.</strong> Em um Mac de referência a registrar, com 10 projetos, 500 sessões e 50 mil eventos locais, medir o percentil 95 em pelo menos 30 repetições após indexação. Metas de até 2 segundos para abrir Hoje, 500 ms para buscar e 10 segundos entre um evento disponível para leitura e sua exibição com o app ativo. Medir a primeira importação separadamente.</p>
+<h2 id="s9">9. Validação do produto</h2>
+<h3>Métrica principal</h3>
+<p><strong>Taxa de retomada correta em até 60 segundos.</strong> Dividir as tentativas em que a pessoa identifica corretamente o avanço relevante, o impedimento e a próxima ação em até um minuto pelo total de tentativas válidas. Incluir desistências e respostas rápidas incorretas como falhas. Aceitar “nenhuma ação necessária” quando for a resposta esperada.</p>
+<p>O cronômetro começa ao exibir a tela com dados carregados e termina quando a pessoa declara a ação e justifica a escolha. Medir abertura e importação à parte. Escolher a ação certa sem conseguir explicar o motivo não conta como sucesso.</p>
+<h3>Piloto comparativo</h3>
+<p>Recrutar 12 pessoas que usem os dois agentes semanalmente. Registrar o fluxo atual e aplicar duas tarefas equivalentes, uma com as ferramentas habituais e outra com o hub. Alternar a ordem e os conjuntos de dados entre participantes para reduzir aprendizado. Definir as respostas aceitáveis antes da sessão. Observar depois sete dias de uso real com consentimento.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Cenário</th>
+<th>O que observar</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Três projetos e duas decisões com dependências diferentes</td>
+<td>A pessoa encontra a ação de maior impacto e explica por quê</td>
+</tr>
+<tr>
+<td>Agente informa sucesso, mas o teste mais recente falhou</td>
+<td>A pessoa identifica a falha e abre a evidência</td>
+</tr>
+<tr>
+<td>Duas sessões aguardam a mesma definição</td>
+<td>A pessoa reconhece a duplicidade e encontra as duas origens</td>
+</tr>
+<tr>
+<td>Uma fonte está desatualizada</td>
+<td>A pessoa percebe que a visão está incompleta</td>
+</tr>
+<tr>
+<td>Nenhum pedido exige intervenção</td>
+<td>A pessoa evita agir por engano</td>
+</tr>
+</tbody>
+</table></div>
+<p>Cada participante realiza um cenário principal por condição para medir retomada e percorre os demais como testes de diagnóstico. Registrar tempos individuais e contagens absolutas. O piloto orienta decisões de produto, sem pretensão de estimar o mercado.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Indicador</th>
+<th>Meta inicial proposta</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Retomada correta em 60 segundos</td>
+<td>Pelo menos 10 de 12 pessoas usando o hub</td>
+</tr>
+<tr>
+<td>Ganho de tempo</td>
+<td>Redução de pelo menos 30% na mediana do tempo de resposta correta frente ao fluxo habitual, sem queda de acerto</td>
+</tr>
+<tr>
+<td>Ativação</td>
+<td>Pelo menos 9 de 12 conectam as fontes e conferem a primeira evidência em até cinco minutos sem ajuda</td>
+</tr>
+<tr>
+<td>Precisão da fila</td>
+<td>Pelo menos 90% das decisões sugeridas exigem ação, em 50 ou mais itens revisados</td>
+</tr>
+<tr>
+<td>Cobertura da fila</td>
+<td>Encontrar pelo menos 85% dos pedidos humanos rotulados em uma amostra independente das sugestões</td>
+</tr>
+<tr>
+<td>Confiança</td>
+<td>Nenhum resultado apresentado como verificado sem evidência válida na bateria de testes</td>
+</tr>
+<tr>
+<td>Uso recorrente</td>
+<td>Pelo menos 8 de 12 voltam espontaneamente em três dias distintos após a configuração, na primeira semana</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Instrumentação.</strong> Com adesão explícita, registrar localmente abertura do painel, evidência consultada, intervenção escolhida, correção de vínculo, adiamento, retomada e relatório copiado. Usar identificadores aleatórios, duração e categorias. Excluir prompts, caminhos, títulos, código e texto livre. Medir a correção da resposta por observação, sem inferi-la de cliques. Compartilhar apenas agregados autorizados.</p>
+<p><strong>Decisão ao fim do piloto.</strong> Avançar para uma beta maior se retomada, ganho de tempo, precisão, cobertura e confiança atingirem as metas. Se houver erros de privacidade ou falsa verificação, bloquear expansão e corrigir a origem. Se houver ganho pontual sem recorrência, investigar a frequência da dor antes de investir em orquestração. Testar disposição de pagar oferecendo a continuidade do piloto com preço explícito em uma etapa posterior.</p>
+<h2 id="s10">10. Sequência de entrega e riscos</h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Etapa</th>
+<th>Entrega demonstrável</th>
+<th>Condição para avançar</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0. Viabilidade</td>
+<td>Matriz dos dois conectores com amostras autorizadas de sessão ativa, encerrada, interrompida e retomada</td>
+<td>Identificar sessão, projeto, eventos, pedidos e caminho de retorno. Registrar limites por versão</td>
+</tr>
+<tr>
+<td>1. Protótipo</td>
+<td>Fluxo clicável de Hoje até a evidência e a origem com dados fictícios</td>
+<td>Cinco usuários conseguem explicar o cartão prioritário. Corrigir ambiguidades antes da implementação</td>
+</tr>
+<tr>
+<td>2. Histórico real</td>
+<td>Conexão seletiva, reindexação, projetos, objetivos e busca</td>
+<td>RF01 a RF05, RF12 e RF15 aprovados</td>
+</tr>
+<tr>
+<td>3. Jornada completa</td>
+<td>Painel, decisões, diagnóstico, verificação, retomada e relatório</td>
+<td>Demais requisitos P0 aprovados, com falhas simuladas e teste de teclado</td>
+</tr>
+<tr>
+<td>4. Piloto</td>
+<td>Comparação com fluxo habitual e uma semana de uso</td>
+<td>Revisão dos indicadores e decisão de continuidade</td>
+</tr>
+</tbody>
+</table></div>
+<h3>Questões que precisam de evidência</h3>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Risco ou dúvida</th>
+<th>Como resolver</th>
+<th>Alternativa se a hipótese falhar</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>As duas fontes expõem pedidos e retomadas com precisão suficiente?</td>
+<td>Comparar eventos com gravação consentida de sessões de teste</td>
+<td>Marcar casos incertos para conferência. Rever o escopo se a fila perder cobertura</td>
+</tr>
+<tr>
+<td>É possível abrir uma sessão específica nas versões suportadas?</td>
+<td>Testar retorno em sessões ativas e encerradas</td>
+<td>Copiar referência e abrir a pasta do projeto</td>
+</tr>
+<tr>
+<td>Como relacionar testes e mudanças concorrentes?</td>
+<td>Rodar dois agentes no mesmo repositório e em worktrees distintas</td>
+<td>Mostrar verificação no projeto sem atribuição individual</td>
+</tr>
+<tr>
+<td>O agrupamento exige trabalho manual demais?</td>
+<td>Contar correções e tempo de organização na semana</td>
+<td>Priorizar referências explícitas e melhorar sugestões antes de expandir provedores</td>
+</tr>
+<tr>
+<td>O usuário prefere receber o resumo fora do aplicativo?</td>
+<td>Observar retornos e uso da cópia em Markdown</td>
+<td>Testar resumo local agendado antes de integrar mensageria</td>
+</tr>
+<tr>
+<td>A pessoa pagaria por clareza mesmo com alternativas gratuitas?</td>
+<td>Oferecer piloto pago aos usuários recorrentes e registrar adesão real</td>
+<td>Revisar segmento, benefício e preço antes de construir cobrança</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Primeira decisão de engenharia.</strong> Construir duas amostras do mesmo objetivo distribuído entre Claude Code e Codex CLI. Demonstrar a identificação de um pedido repetido, uma falha de teste posterior à declaração de sucesso e o retorno à origem. Esse teste determina quais promessas da tela Hoje podem ser sustentadas com dados reais.</p>
+</main></html>
