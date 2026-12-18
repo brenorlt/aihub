@@ -791,7 +791,7 @@ extension Library {
     let id = item.id
     guard let trees = item.worktrees else {
       guard workers.isEmpty else {
-        fail(id, "Equipe exige worktrees.")
+        fail(id, "Subagentes exigem worktrees.")
         return
       }
       start(item)
@@ -1191,7 +1191,9 @@ struct ActivityChat: View {
       })
   }
   @ViewState private var folder = ""
-  @ViewState private var team = false
+  // Subagents are the default way to work. Off only when the person turns them off.
+  @ViewState private var team = true
+  @ViewState private var repoReady: Bool?
   @ViewState private var isolated = false
   @ViewState private var preferred: Provider?
   private var item: HubActivity? {
@@ -1249,8 +1251,10 @@ struct ActivityChat: View {
     return
       "Escolha uma pasta para começar. Agentes disponíveis: \(names). Ao enviar, o agente pode ler e alterar arquivos do projeto."
   }
+  // Worktrees need a Git repository with a commit. Elsewhere the task runs with one agent.
+  private var subagents: Bool { team && repoReady != false }
   private var occupied: Bool {
-    !team && !isolated && item?.worktrees == nil
+    !subagents && !isolated && item?.worktrees == nil
       && library.folderInUse(workingFolder, excluding: id)
   }
   private var canSend: Bool {
@@ -1355,12 +1359,21 @@ struct ActivityChat: View {
     .background(Color(nsColor: .textBackgroundColor))
     .onAppear {
       library.refreshRunnable()
+      team = item.map { $0.worktrees != nil } ?? true
     }
     .onChange(of: id) { _, _ in
-      team = false
+      // New tasks start with subagents. A direct activity keeps its single session.
+      team = item.map { $0.worktrees != nil } ?? true
       isolated = false
       preferred = nil
       folder = ""
+    }
+    .task(id: workingFolder) {
+      repoReady = nil
+      let path = workingFolder
+      guard !path.isEmpty else { return }
+      let ready = await Task.detached { OrbitGit.hasCommit(path) }.value
+      if path == workingFolder { repoReady = ready }
     }
   }
   private var threadStamp: String {
@@ -1401,13 +1414,18 @@ struct ActivityChat: View {
             ? "Outro agente está usando esta pasta. Ative Worktree para trabalhar em paralelo."
             : "Outro agente está usando esta pasta. Aguarde ou abra uma atividade com Worktree."
         )
-        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        .font(.caption).foregroundStyle(.secondary).lineLimit(3)
       } else if item?.leadTree?.removed == true {
         Text("Worktree principal removido. Inicie outra atividade para continuar.").foregroundStyle(
           .secondary)
-      } else if team || (item == nil && isolated) {
+      } else if team && repoReady == false {
+        Text(
+          "Subagentes precisam de um repositório Git com pelo menos um commit. Nesta pasta, um agente trabalha sozinho."
+        )
+        .font(.caption).foregroundStyle(.secondary).lineLimit(3)
+      } else if subagents || (item == nil && isolated) {
         let note =
-          team
+          subagents
           ? "O agente principal propõe um plano e você aprova antes de disparar. Cada subagente usa uma cópia Git."
           : "O agente trabalha em uma cópia Git."
         let base =
@@ -1417,7 +1435,7 @@ struct ActivityChat: View {
           note + " " + base
             + (item != nil && item?.worktrees == nil ? " Isso inicia uma nova sessão." : "")
         )
-        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        .font(.caption).foregroundStyle(.secondary).lineLimit(3)
       }
       TextField(
         "Tarefa", text: draft,
@@ -1491,12 +1509,17 @@ struct ActivityChat: View {
     }
   }
   @ViewBuilder private var executionControls: some View {
-    if item == nil && !team {
+    if item == nil && !subagents {
       Toggle("Worktree", isOn: $isolated).toggleStyle(.checkbox).controlSize(.small).fixedSize()
         .help("Usar uma branch e uma pasta separadas para esta atividade")
     }
-    Toggle("Equipe", isOn: $team).toggleStyle(.switch).controlSize(.small).fixedSize()
-      .help("O agente principal propõe subagentes e você aprova o plano antes de disparar")
+    Toggle("Subagentes", isOn: $team).toggleStyle(.switch).controlSize(.small).fixedSize()
+      .disabled(repoReady == false)
+      .help(
+        repoReady == false
+          ? "Disponível em repositórios Git com pelo menos um commit"
+          : "O agente principal propõe subagentes e você aprova o plano antes de disparar. Desligue para trabalhar com um agente só."
+      )
     Button(action: send) {
       Image(systemName: "arrow.up").font(.system(size: 13, weight: .bold))
         .frame(width: 28, height: 28)
@@ -1511,11 +1534,12 @@ struct ActivityChat: View {
     let text = field.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)
     guard canSend else { return }
     if let item {
-      guard library.reply(item.id, text, team: team) else { return }
+      guard library.reply(item.id, text, team: subagents) else { return }
     } else {
       guard
         library.startActivity(
-          prompt: text, folder: workingFolder, team: team, preferred: preferred, isolated: isolated)
+          prompt: text, folder: workingFolder, team: subagents, preferred: preferred,
+          isolated: isolated)
           != nil
       else {
         return

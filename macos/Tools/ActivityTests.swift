@@ -89,7 +89,9 @@ import Foundation
       p.waitUntilExit()
       precondition(p.terminationStatus == 0)
     }
+    precondition(!OrbitGit.hasCommit(folder))
     try git(folder, "init", "-q")
+    precondition(!OrbitGit.hasCommit(folder))
     do {
       _ = try await library.git.create(project: folder, id: UUID(), provider: .codex, basedOn: nil)
       fatalError("Repositório sem commit aceito")
@@ -98,6 +100,7 @@ import Foundation
     try Data("teste".utf8).write(to: project.appendingPathComponent("src/nome.txt"))
     try git(folder, "add", ".")
     try git(folder, "commit", "-qm", "Base")
+    precondition(OrbitGit.hasCommit(folder) && OrbitGit.hasCommit(folder + "/src"))
     try Data("em edição\n".utf8).write(to: shared)
     func content(_ tree: OrbitTree) throws -> String {
       try String(contentsOfFile: tree.checkout + "/shared.txt", encoding: .utf8)
