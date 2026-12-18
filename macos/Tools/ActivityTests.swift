@@ -28,6 +28,14 @@ import Foundation
         "Responda só esta tarefa"*falha-parcial*) exit 1 ;;
         "Responda só esta tarefa"*)
           [ "$(cat shared.txt)" = base ] || exit 8
+          case "$prompt" in *"Antes de você:"*"Leia de lá"*) echo '{"type":"agent_message","text":"Vi o anterior"}' ;; esac
+          if [ "$1" = exec ]; then
+            echo '{"type":"item.started","item":{"id":"c1","type":"command_execution","command":"bash -lc '"'"'swift test'"'"'","status":"in_progress"}}'
+            echo '{"type":"item.completed","item":{"id":"c1","type":"command_execution","command":"bash -lc '"'"'swift test'"'"'","exit_code":0,"status":"completed"}}'
+          else
+            echo '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"b1","name":"Bash","input":{"command":"npm test"}}]}}'
+            echo '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"b1","is_error":true}]}}'
+          fi
           if [ "$1" = exec ]; then echo Codex > shared.txt; else echo Claude > shared.txt; fi
           echo novo > "arquivo novo.txt"
           sleep 0.3 ;;
@@ -35,7 +43,7 @@ import Foundation
         *planejar-teste*orbit-subagents*)
           echo '{"type":"item.completed","item":{"id":"p1","type":"file_change","status":"completed","changes":[{"path":"src/Checkout.swift","kind":"update"}]}}'
           echo '{"type":"thread.started","thread_id":"\(key)"}'
-          printf '%s' '{"type":"item.completed","item":{"type":"agent_message","text":"Proponho duas partes.\\n\\n```orbit-subagents\\n[{\\"agent\\":\\"codex\\",\\"role\\":\\"implementar\\",\\"task\\":\\"parte um\\",\\"scope\\":\\"src\\",\\"done\\":\\"arquivo criado\\"},{\\"agent\\":\\"claude\\",\\"role\\":\\"revisar\\",\\"task\\":\\"parte dois\\"}]\\n```"}}'
+          printf '%s' '{"type":"item.completed","item":{"type":"agent_message","text":"Proponho duas partes.\\n\\n```orbit-subagents\\n[{\\"agent\\":\\"codex\\",\\"role\\":\\"implementar\\",\\"task\\":\\"parte um\\",\\"scope\\":\\"src\\",\\"done\\":\\"arquivo criado\\"},{\\"agent\\":\\"claude\\",\\"role\\":\\"revisar\\",\\"task\\":\\"parte dois\\",\\"after\\":[1]}]\\n```"}}'
           exit 0 ;;
       esac
       case "$1" in
@@ -138,6 +146,7 @@ import Foundation
     precondition(library.activities[0].phase == .waiting && library.runs.isEmpty)
     precondition(proposal[0].agent == .codex && proposal[0].scope == "src" && proposal[0].done == "arquivo criado")
     precondition(proposal[1].agent == .claude && proposal[1].role == "revisar")
+    precondition(proposal[1].after == [proposal[0].id] && proposal[0].after == nil)
     precondition(library.activities[0].turns.allSatisfy { $0.subagents.isEmpty })
     precondition(library.activities[0].worktrees?.count == 1)
     precondition(library.attentionCount == 2 && library.reviewQueue.map(\.id) == [id])
@@ -146,7 +155,7 @@ import Foundation
     empty[0].task = "   "
     empty.removeLast()
     precondition(!library.approvePlan(planned, empty) && library.activities[0].plan != nil)
-    library.editPlan(planned, proposal + proposal + proposal)
+    library.editPlan(planned, Array(repeating: proposal, count: 5).flatMap { $0 })
     precondition(library.activities[0].plan?.count == HubPlan.limit)
     library.editPlan(planned, proposal)
     precondition(library.approvePlan(planned, proposal))
@@ -159,6 +168,14 @@ import Foundation
     let crew = library.activities[0].turns.flatMap(\.subagents)
     precondition(crew.count == 2 && crew.allSatisfy { $0.phase == .done })
     precondition(crew[0].scope == "src" && crew[0].done == "arquivo criado" && crew[1].scope == nil)
+    // The reviewer waited for the implementer and was told where its copy is.
+    precondition(crew[1].after == [crew[0].id] && crew[0].id == proposal[0].id)
+    precondition(crew[1].started! >= crew[0].ended! && crew[0].started! <= crew[0].ended!)
+    precondition(crew[1].text.contains("Vi o anterior") && !crew[0].text.contains("Vi o anterior"))
+    precondition(crew[0].commands == 1 && crew[0].testsPassed == 1 && crew[0].testsFailed == nil)
+    precondition(crew[0].steps?.first?.label == "swift test" && crew[0].steps?.first?.ok == true)
+    precondition(crew[1].commands == 1 && crew[1].testsFailed == 1 && crew[1].testsPassed == nil)
+    precondition(library.stepTrackers.isEmpty)
     precondition(library.activities[0].plan == nil && library.attentionCount == library.reviewQueue.count)
     precondition(library.activities[0].phase == .done)
     precondition(library.runOwner.isEmpty && library.closing.isEmpty)
@@ -313,6 +330,44 @@ import Foundation
     precondition(library.activities[1].phase == .done)
     library.deleteActivities([batch])
     precondition(!HubActivity.load(from: store).contains { $0.id == batch })
+
+    // One slot: the second subagent waits in the queue, and a plan with no slot waits entirely.
+    library.setParallel(1)
+    precondition(library.parallel == 1)
+    let queue = library.startActivity(
+      prompt: "claude: aguardar cancelamento\ncodex: aguardar cancelamento", folder: folder,
+      team: true)!
+    precondition(library.approvePlan(queue))
+    for _ in 0..<250 {
+      if library.runOwner.count == 1 && library.preparations[queue] == nil { break }
+      try await Task.sleep(for: .milliseconds(20))
+    }
+    try await Task.sleep(for: .milliseconds(150))
+    let lanes = library.activities[0].turns.flatMap(\.subagents)
+    precondition(library.runOwner.count == 1 && lanes.filter(\.queued).count == 1)
+    precondition(lanes.filter { $0.started != nil }.count == 1 && library.waiting(queue))
+    let held = library.startActivity(
+      prompt: "claude: aguardar cancelamento", folder: folder, team: true)!
+    precondition(library.approvePlan(held))
+    for _ in 0..<250 {
+      if library.preparations[held] == nil { break }
+      try await Task.sleep(for: .milliseconds(20))
+    }
+    precondition(library.waiting(held) && library.executing(held) && library.runOwner.count == 1)
+    library.cancelActivity(held)
+    precondition(library.activities[0].phase == .cancelled && !library.executing(held))
+    precondition(library.activities[0].turns.flatMap(\.subagents).allSatisfy { $0.phase == .cancelled })
+    library.cancelActivity(queue)
+    try await waitForRuns()
+    precondition(library.activities[1].phase == .cancelled && !library.executing(queue))
+    precondition(
+      library.activities[1].turns.flatMap(\.subagents).allSatisfy {
+        $0.phase == .cancelled && $0.ended != nil
+      })
+    library.deleteActivities([queue, held])
+    library.setParallel(99)
+    precondition(library.parallel == HubPlan.limit)
+    library.setParallel(4)
 
     let discarded = library.startActivity(
       prompt: "claude: não rodar\ncodex: não rodar", folder: folder, team: true)!

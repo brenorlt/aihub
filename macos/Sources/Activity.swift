@@ -60,6 +60,15 @@ struct HubSubagent: Codable, Identifiable, Equatable {
   // Contract shown in the plan: where the agent may work and what proves it finished.
   var scope: String?
   var done: String?
+  // Live lane: what it is doing now, what it ran and when. Older saved items have none of these.
+  var steps: [HubStep]?
+  var commands: Int?
+  var testsPassed: Int?
+  var testsFailed: Int?
+  var started: Date?
+  var ended: Date?
+  // Subagents that must finish first. Their results go into this one's brief.
+  var after: [UUID]?
   var assignment: String { focus.isEmpty ? HubPlan.displayFocus(task) : focus }
 }
 
@@ -71,12 +80,14 @@ struct HubTurn: Codable, Identifiable, Equatable {
 }
 
 struct HubTask: Equatable {
+  var id = UUID()
   var agent: AgentMark
   var role = "executar"
   var focus = ""
   var task: String
   var scope = ""
   var done = ""
+  var after: [UUID] = []
 }
 
 // One subagent in a plan that waits for the person's approval before anything runs.
@@ -87,7 +98,12 @@ struct PlanCard: Codable, Identifiable, Equatable {
   var task: String
   var scope = ""
   var done = ""
-  init(agent: AgentMark, role: String = "implementar", task: String, scope: String = "", done: String = "") {
+  var after: [UUID]?
+  init(
+    agent: AgentMark, role: String = "implementar", task: String, scope: String = "",
+    done: String = "", after: [UUID] = []
+  ) {
+    self.after = after.isEmpty ? nil : after
     self.agent = agent
     self.role = role
     self.task = task
@@ -97,7 +113,8 @@ struct PlanCard: Codable, Identifiable, Equatable {
   init(_ task: HubTask) {
     self.init(
       agent: task.agent, role: task.role == "executar" ? "implementar" : task.role, task: task.task,
-      scope: task.scope, done: task.done)
+      scope: task.scope, done: task.done, after: task.after)
+    id = task.id
   }
   var cleaned: PlanCard {
     var card = self
@@ -106,7 +123,10 @@ struct PlanCard: Codable, Identifiable, Equatable {
     card.done = done.trimmingCharacters(in: .whitespacesAndNewlines)
     return card
   }
-  var hubTask: HubTask { HubTask(agent: agent, role: role, task: task, scope: scope, done: done) }
+  var hubTask: HubTask {
+    HubTask(
+      id: id, agent: agent, role: role, task: task, scope: scope, done: done, after: after ?? [])
+  }
 }
 
 // Decode only complete lines. Pipe reads may split a multi-byte UTF-8 character.
@@ -127,18 +147,20 @@ struct AgentLines {
 }
 
 enum HubPlan {
-  static let limit = 4
+  // Cards in one plan. How many run at once is Library.parallel.
+  static let limit = 8
   static let roles = ["implementar", "revisar", "testar"]
+  static func number(_ index: Int) -> String { String(format: "%02d", index + 1) }
   static let guide = """
 
     Se der para responder direto, responda em texto e não use o bloco abaixo.
     Se o pedido tiver partes que outros agentes podem fazer em paralelo, não execute essas partes e não altere arquivos: proponha um plano. A pessoa revisa e aprova o plano antes de os agentes começarem. Termine com este bloco e nada depois:
 
     ```orbit-subagents
-    [{"agent":"codex","role":"implementar","task":"um objetivo autocontido","scope":"src/checkout","done":"os testes de checkout passam"},{"agent":"claude","role":"revisar","task":"outro objetivo independente","scope":"","done":"lista de riscos com arquivo e linha"}]
+    [{"agent":"codex","role":"implementar","task":"um objetivo autocontido","scope":"src/checkout","done":"os testes de checkout passam"},{"agent":"claude","role":"revisar","task":"revisar o que o primeiro fez","scope":"","done":"lista de riscos com arquivo e linha","after":[1]}]
     ```
 
-    No máximo 4. agent só pode ser claude ou codex. role: implementar, revisar ou testar. Cada task se sustenta sozinha. scope diz onde o agente pode mexer (vazio se for livre). done diz como saber que a parte terminou.
+    No máximo 8. agent só pode ser claude ou codex. role: implementar, revisar ou testar. Cada task se sustenta sozinha. scope diz onde o agente pode mexer (vazio se for livre). done diz como saber que a parte terminou. after lista os números das partes anteriores que precisam terminar antes desta começar; omita quando ela pode começar já.
     """
   static func tasks(in text: String) -> [HubTask] {
     guard let start = text.range(of: "```orbit-subagents") else { return [] }
@@ -148,22 +170,33 @@ enum HubPlan {
     guard let data = body.data(using: .utf8),
       let rows = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]
     else { return [] }
-    return rows.prefix(4).compactMap { row in
-      guard let task = (row["task"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
-        !task.isEmpty
-      else { return nil }
-      guard let name = (row["agent"] as? String)?.lowercased(), ["claude", "codex"].contains(name)
-      else { return nil }
-      let agent: AgentMark = name == "codex" ? .codex : .claude
-      func field(_ key: String) -> String {
-        (row[key] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-      }
-      let role = field("role")
-      return HubTask(
-        agent: agent, role: role.isEmpty ? "executar" : role, task: task, scope: field("scope"),
-        done: field("done"))
+    var made = [HubTask]()
+    var number = [Int: UUID]()
+    for (index, row) in rows.prefix(limit).enumerated() {
+      guard var task = parse(row) else { continue }
+      // Only earlier parts can come first, so a plan can never wait on itself.
+      task.after = (row["after"] as? [Any] ?? []).compactMap { ($0 as? Int).flatMap { number[$0] } }
+      number[index + 1] = task.id
+      made.append(task)
     }
+    return made
   }
+  private static func parse(_ row: [String: Any]) -> HubTask? {
+    guard let task = (row["task"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+      !task.isEmpty
+    else { return nil }
+    guard let name = (row["agent"] as? String)?.lowercased(), ["claude", "codex"].contains(name)
+    else { return nil }
+    let agent: AgentMark = name == "codex" ? .codex : .claude
+    func field(_ key: String) -> String {
+      (row[key] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    }
+    let role = field("role")
+    return HubTask(
+      agent: agent, role: role.isEmpty ? "executar" : role, task: task, scope: field("scope"),
+      done: field("done"))
+  }
+
   static func visible(_ text: String) -> String {
     guard let start = text.range(of: "```orbit-subagents") else {
       return text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -182,12 +215,31 @@ enum HubPlan {
     }
     return lines.joined(separator: "\n\n")
   }
-  static func brief(_ sub: HubSubagent) -> String {
+  // What an earlier subagent left for this one: who it was, what it said and where its copy is.
+  struct Handoff: Equatable {
+    var title: String
+    var text: String
+    var checkout: String?
+  }
+  static func brief(_ sub: HubSubagent, before: [Handoff] = []) -> String {
     var lines = ["Responda só esta tarefa. Não abra outro agente.", "", "Objetivo: " + sub.task]
     if let scope = sub.scope, !scope.isEmpty {
       lines.append("Onde mexer: " + scope + ". Não altere arquivos fora disso.")
     }
     if let done = sub.done, !done.isEmpty { lines.append("Pronto quando: " + done) }
+    if !before.isEmpty {
+      lines += ["", "Antes de você:"]
+      for handoff in before {
+        let said = handoff.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        lines.append(
+          "- " + handoff.title + " terminou. "
+            + (said.isEmpty ? "Sem resumo." : "Resumo: " + String(said.prefix(1200))))
+        if let checkout = handoff.checkout {
+          lines.append(
+            "  As mudanças dele estão em " + checkout + ". Leia de lá o que precisar, sem alterar.")
+        }
+      }
+    }
     lines += ["", "No fim, diga em poucas linhas o que fez e como verificou que terminou."]
     return lines.joined(separator: "\n")
   }
@@ -254,7 +306,7 @@ enum HubPlan {
       rest = rest.dropFirst().trimmingCharacters(in: .whitespaces)
       guard !rest.isEmpty else { continue }
       tasks.append(HubTask(agent: agent, role: "executar", task: String(rest)))
-      if tasks.count == 4 { break }
+      if tasks.count == limit { break }
     }
     return tasks
   }
@@ -742,6 +794,9 @@ extension Library {
         saveActivities()
       }
       if cancelling.contains(activity) { continue }
+      if let sub, let updates = stepTrackers[id]?.consume(line), !updates.isEmpty {
+        noteSteps(activity, sub, updates)
+      }
       if sub == nil, let found = HubLaunch.sessionID(in: line) { attach(activity, session: found) }
       if let note = HubLaunch.notice(in: line) { runNotice[id] = HubLaunch.plainNotice(note) }
       for text in HubLaunch.assistantTexts(in: line) {
@@ -765,6 +820,15 @@ extension Library {
     item.turns.append(HubTurn(user: false, text: shown))
     activities[index] = item
     saveActivities()
+  }
+  private func noteSteps(_ activity: UUID, _ sub: UUID, _ updates: [StepUpdate]) {
+    guard let index = activities.firstIndex(where: { $0.id == activity }),
+      let turn = activities[index].turns.indices.last(where: {
+        activities[index].turns[$0].subagents.contains { $0.id == sub }
+      }),
+      let slot = activities[index].turns[turn].subagents.firstIndex(where: { $0.id == sub })
+    else { return }
+    for update in updates { activities[index].turns[turn].subagents[slot].apply(update) }
   }
   private func rememberSub(_ activity: UUID, _ sub: UUID, _ text: String) {
     guard let index = activities.firstIndex(where: { $0.id == activity }) else { return }
@@ -853,7 +917,7 @@ extension Library {
   }
   private func launch(
     _ item: HubActivity, provider: Provider, prompt: String, resume: String?, run: UUID, lead: Bool,
-    guide: Bool
+    guide: Bool, reads: [String] = []
   ) {
     guard available.contains(provider), !hidden.contains(item.folder) else {
       if lead {
@@ -896,8 +960,9 @@ extension Library {
         args += ["--resume", resume]
       } else {
         args += ["--session-id", session]
-
       }
+      // Lets a dependent subagent read the copies of the ones that ran before it.
+      for folder in reads { args += ["--add-dir", folder] }
       process.arguments = args
     } else {
       process.arguments = HubLaunch.codexArguments(folder: working, resume: resume)
@@ -914,6 +979,7 @@ extension Library {
         isolatedRuns.insert(run)
       }
       trackers[run] = ChangeTracker(provider: provider, folder: working, sub: lead ? nil : run)
+      if !lead { stepTrackers[run] = StepTracker(provider: provider, folder: working) }
 
       if lead && provider == .claude && resume == nil { attach(item.id, session: session) }
       var request = guide ? prompt + "\n" + HubPlan.guide : prompt
@@ -1048,7 +1114,15 @@ extension Library {
     guard let index = activities.firstIndex(where: { $0.id == id }), activities[index].plan != nil,
       !executing(id)
     else { return }
-    activities[index].plan = Array(cards.prefix(HubPlan.limit))
+    var kept = [PlanCard]()
+    for var card in cards.prefix(HubPlan.limit) {
+      // A card may only wait for cards above it, so the plan can always finish.
+      let earlier = Set(kept.map(\.id))
+      let after = (card.after ?? []).filter { earlier.contains($0) }
+      card.after = after.isEmpty ? nil : after
+      kept.append(card)
+    }
+    activities[index].plan = kept
   }
   func discardPlan(_ id: UUID) {
     guard let index = activities.firstIndex(where: { $0.id == id }), activities[index].plan != nil,
@@ -1070,15 +1144,19 @@ extension Library {
       let chosen: Provider = task.agent == .codex ? .codex : .claude
       guard ready.contains(chosen) else {
         var blocked = HubSubagent(
-          task: task.task, focus: task.focus, role: task.role, agent: task.agent, phase: .failed,
-          scope: task.scope.isEmpty ? nil : task.scope, done: task.done.isEmpty ? nil : task.done)
+          id: task.id, task: task.task, focus: task.focus, role: task.role, agent: task.agent,
+          phase: .failed, scope: task.scope.isEmpty ? nil : task.scope,
+          done: task.done.isEmpty ? nil : task.done)
         blocked.text = chosen.name + " indisponível. Confira a conexão e o limite de uso."
         return blocked
       }
+      let known = Set(tasks.map(\.id))
+      let after = task.after.filter { known.contains($0) && $0 != task.id }
       return HubSubagent(
-        task: task.task, focus: task.focus, role: task.role,
+        id: task.id, task: task.task, focus: task.focus, role: task.role,
         agent: chosen == .codex ? .codex : .claude,
-        scope: task.scope.isEmpty ? nil : task.scope, done: task.done.isEmpty ? nil : task.done)
+        scope: task.scope.isEmpty ? nil : task.scope, done: task.done.isEmpty ? nil : task.done,
+        after: after.isEmpty ? nil : after)
     }
     if let intro {
       item.turns.append(HubTurn(user: false, text: intro, subagents: subs))
@@ -1110,23 +1188,99 @@ extension Library {
     item.phase = .running
     activities[index] = item
     saveActivities()
-    withTrees(item, workers: starting) { current in
-      for sub in starting {
-        let provider: Provider = sub.agent == .codex ? .codex : .claude
-        self.runOwner[sub.id] = id
-        self.launch(
-          current, provider: provider, prompt: HubPlan.brief(sub), resume: nil, run: sub.id,
-          lead: false, guide: false)
+    // Every copy is prepared up front from the same base. The queue decides who runs when.
+    withTrees(item, workers: starting) { _ in self.pump() }
+  }
+  // Starts queued subagents whose dependencies are done, up to the parallel limit.
+  // Fails the ones whose dependencies did not finish. Safe to call at any time.
+  func pump() {
+    if pumping {
+      pumpAgain = true
+      return
+    }
+    pumping = true
+    defer {
+      pumping = false
+      if pumpAgain {
+        pumpAgain = false
+        pump()
       }
     }
+    var free = max(0, parallel - runOwner.count)
+    // Oldest activity first: new ones are inserted at the top.
+    for index in activities.indices.reversed() {
+      let id = activities[index].id
+      guard preparations[id] == nil, !cancelling.contains(id), !closing.contains(id),
+        let turn = activities[index].turns.indices.last(where: {
+          !activities[index].turns[$0].subagents.isEmpty
+        })
+      else { continue }
+      var subs = activities[index].turns[turn].subagents
+      guard subs.contains(where: \.queued) else { continue }
+      var changed = false
+      var cascading = true
+      while cascading {
+        cascading = false
+        for s in subs.indices where subs[s].queued {
+          let blocker = (subs[s].after ?? []).compactMap { dep in
+            subs.firstIndex { $0.id == dep }
+          }.first { subs[$0].phase == .failed || subs[$0].phase == .cancelled }
+          guard let blocker else { continue }
+          subs[s].phase = .failed
+          subs[s].ended = Date()
+          subs[s].text = "Não começou porque " + HubPlan.number(blocker) + " não terminou."
+          cascading = true
+          changed = true
+        }
+      }
+      var starting = [HubSubagent]()
+      for s in subs.indices where subs[s].queued && free > 0 {
+        let ready = (subs[s].after ?? []).allSatisfy { dep in
+          subs.first { $0.id == dep }?.phase == .done
+        }
+        guard ready, activities[index].worktrees?.contains(where: { $0.id == subs[s].id }) == true
+        else { continue }
+        subs[s].started = Date()
+        starting.append(subs[s])
+        free -= 1
+        changed = true
+      }
+      guard changed else { continue }
+      activities[index].turns[turn].subagents = subs
+      saveActivities()
+      let item = activities[index]
+      for sub in starting {
+        let before = (sub.after ?? []).compactMap { dep -> HubPlan.Handoff? in
+          guard let n = subs.firstIndex(where: { $0.id == dep }) else { return nil }
+          let earlier = subs[n]
+          return HubPlan.Handoff(
+            title: HubPlan.number(n) + " · " + earlier.agent.name + " (" + earlier.role + ")",
+            text: earlier.text,
+            checkout: item.worktrees?.first { $0.id == dep && !$0.removed }?.checkout)
+        }
+        runOwner[sub.id] = id
+        launch(
+          item, provider: sub.agent == .codex ? .codex : .claude,
+          prompt: HubPlan.brief(sub, before: before), resume: nil, run: sub.id, lead: false,
+          guide: false, reads: before.compactMap(\.checkout))
+      }
+      settle(id)
+    }
+  }
+  func setParallel(_ value: Int) {
+    parallel = min(max(value, 1), HubPlan.limit)
+    prefs.set(parallel, forKey: "orbit.parallel")
+    pump()
   }
   private func finishSub(_ activity: UUID, _ sub: UUID, code: Int32) {
     runs[sub] = nil
     runOwner[sub] = nil
     isolatedRuns.remove(sub)
     trackers[sub] = nil
+    stepTrackers[sub] = nil
     if cancelling.contains(activity) {
       completeCancellation(activity, run: sub)
+      pump()
       return
     }
     guard let index = activities.firstIndex(where: { $0.id == activity }) else { return }
@@ -1138,6 +1292,10 @@ extension Library {
       let slot = item.turns[turn].subagents.firstIndex(where: { $0.id == sub })
     else { return }
     item.turns[turn].subagents[slot].phase = code == 0 ? .done : .failed
+    item.turns[turn].subagents[slot].ended = Date()
+    if item.turns[turn].subagents[slot].started == nil {
+      item.turns[turn].subagents[slot].started = item.turns[turn].subagents[slot].ended
+    }
     if item.turns[turn].subagents[slot].text.isEmpty {
       item.turns[turn].subagents[slot].text =
         runNotice[sub] ?? (code == 0 ? "" : "Encerrou antes de responder.")
@@ -1147,15 +1305,24 @@ extension Library {
       let until = Calendar.current.date(byAdding: .minute, value: 90, to: Date()) ?? Date()
       blockQuota(item.turns[turn].subagents[slot].agent == .codex ? .codex : .claude, until: until)
     }
-    let subs = item.turns[turn].subagents
     activities[index] = item
-    guard subs.allSatisfy({ $0.phase == .done || $0.phase == .failed }) else {
-      saveActivities()
-      return
-    }
+    saveActivities()
+    pump()
+    settle(activity)
+  }
+  // Once every subagent of the latest batch has finished, the lead writes the closing answer.
+  private func settle(_ activity: UUID) {
+    guard let index = activities.firstIndex(where: { $0.id == activity }),
+      !cancelling.contains(activity),
+      let turn = activities[index].turns.last(where: { !$0.subagents.isEmpty })
+    else { return }
+    let subs = turn.subagents
+    guard subs.allSatisfy({ $0.phase == .done || $0.phase == .failed }),
+      !runOwner.values.contains(activity), closing.insert(activity).inserted
+    else { return }
+    let item = activities[index]
     let user = item.turns.last(where: \.user)?.text ?? item.prompt
     let provider: Provider = item.agent == .codex ? .codex : .claude
-    closing.insert(activity)
     saveActivities()
     withTrees(item) { current in
       self.launch(
@@ -1270,7 +1437,14 @@ struct ActivityChat: View {
     if let id, library.preparations[id] != nil { return "Preparando worktrees…" }
     let subs = item?.turns.flatMap(\.subagents).filter { $0.phase == .running } ?? []
     if subs.isEmpty { return item?.agent.name ?? "" }
-    return subs.count == 1 ? "1 subagente trabalhando" : "\(subs.count) subagentes trabalhando"
+    let working = subs.filter { !$0.queued }.count
+    let waiting = subs.count - working
+    var parts = [String]()
+    if working > 0 {
+      parts.append(working == 1 ? "1 subagente trabalhando" : "\(working) subagentes trabalhando")
+    }
+    if waiting > 0 { parts.append(waiting == 1 ? "1 esperando a vez" : "\(waiting) esperando a vez") }
+    return parts.joined(separator: " · ")
   }
   private var railSeats: [RailSeat] {
     guard let item, let turn = item.turns.last(where: { !$0.subagents.isEmpty }) else { return [] }
@@ -1283,7 +1457,7 @@ struct ActivityChat: View {
     seats += turn.subagents.map { sub in
       RailSeat(
         id: sub.id.uuidString, mark: sub.agent, title: HubPlan.seatTitle(sub.role),
-        running: sub.phase == .running)
+        running: sub.phase == .running && !sub.queued)
     }
     return seats
   }
@@ -1372,7 +1546,11 @@ struct ActivityChat: View {
       repoReady = nil
       let path = workingFolder
       guard !path.isEmpty else { return }
-      let ready = await Task.detached { OrbitGit.hasCommit(path) }.value
+      #if FIXTURE_VIEW
+        let ready = true
+      #else
+        let ready = await Task.detached { OrbitGit.hasCommit(path) }.value
+      #endif
       if path == workingFolder { repoReady = ready }
     }
   }
@@ -1549,7 +1727,7 @@ struct ActivityChat: View {
   }
   @ViewBuilder private func turnRow(_ turn: HubTurn, agent: AgentMark) -> some View {
     if !turn.subagents.isEmpty {
-      TeamSummary(turn: turn)
+      LaneBoard(turn: turn, changes: item?.changes ?? [])
     } else if turn.user || !HubPlan.lateralNote(turn.text) {
       HStack(alignment: .top, spacing: 10) {
         if turn.user { Spacer(minLength: 80) }
@@ -1609,7 +1787,7 @@ private struct AgentRail: View {
               .font(TypeKit.text(10))
               .foregroundStyle(.secondary)
               .multilineTextAlignment(.center)
-              .lineLimit(2)
+              .lineLimit(1).minimumScaleFactor(0.75)
               .frame(width: 64)
               .transition(.opacity)
           }
@@ -1705,6 +1883,22 @@ func checkActivities() {
     [{"agent":"codex","role":"implementar","task":"corrigir o frete","scope":"src/checkout","done":"testes de frete passam"},{"agent":"claude","role":"revisar","task":"revisar o diff"}]
     ```
     """
+  let chain = HubPlan.tasks(
+    in: """
+      ```orbit-subagents
+      [{"agent":"codex","task":"a"},{"agent":"claude","task":"b","after":[1,2,9]},{"agent":"codex","task":"c","after":[2,1]}]
+      ```
+      """)
+  precondition(chain.count == 3 && chain[0].after.isEmpty)
+  precondition(chain[1].after == [chain[0].id] && chain[2].after == [chain[1].id, chain[0].id])
+  let chained = chain.map(PlanCard.init)
+  precondition(chained[1].after == [chain[0].id] && chained[0].after == nil)
+  precondition(chained[2].hubTask.after == chain[2].after && chained[2].id == chain[2].id)
+  let handed = HubPlan.brief(
+    HubSubagent(task: "revisar", agent: .claude),
+    before: [HubPlan.Handoff(title: "01 · Codex (implementar)", text: "Feito.", checkout: "/tmp/c")])
+  precondition(handed.contains("Antes de você:") && handed.contains("01 · Codex (implementar) terminou. Resumo: Feito."))
+  precondition(handed.contains("/tmp/c") && handed.hasPrefix("Responda só esta tarefa"))
   let proposed = HubPlan.tasks(in: contract)
   precondition(proposed.count == 2 && proposed[0].scope == "src/checkout")
   precondition(proposed[0].done == "testes de frete passam" && proposed[1].scope.isEmpty)

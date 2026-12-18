@@ -195,8 +195,65 @@ typealias ViewState<Value> = SwiftUI.State<Value>
           task: "Revisar o diff e apontar riscos de arredondamento",
           done: "Lista de riscos com arquivo e linha"),
       ]
+      if let first = item.plan?.first?.id { item.plan?[2].after = [first] }
       item.events = [
         HubEvent(text: "Claude Code propôs um plano com 3 subagentes. Aguardando aprovação.", phase: .waiting)
+      ]
+      return item
+    }
+    // A batch in progress: one done, one running, one waiting on another, one in the queue.
+    var sampleLanes: HubActivity {
+      let now = Date()
+      var item = HubActivity(
+        title: "Reembolso parcial no checkout", prompt: "Implemente o reembolso parcial no checkout.",
+        folder: "/Projetos/Payflow", created: now.addingTimeInterval(-900), agent: .claude,
+        reason: "", phase: .running)
+      item.worktrees = []
+      func steps(_ rows: [(HubStep.Kind, String, Bool?)]) -> [HubStep] {
+        rows.enumerated().map { n, row in
+          HubStep(id: "s\(n)", at: now.addingTimeInterval(Double(n * 20 - 400)), kind: row.0, label: row.1, ok: row.2)
+        }
+      }
+      var rule = HubSubagent(
+        task: "Calcular o reembolso parcial com a opção de incluir o frete", role: "implementar",
+        agent: .codex, phase: .done, scope: "Sources/Checkout/Refund.swift",
+        done: "swift test --filter RefundTests passa")
+      rule.text = "Implementei Refund.partial(includeShipping:). swift test --filter RefundTests passou com 14 testes."
+      rule.started = now.addingTimeInterval(-610)
+      rule.ended = now.addingTimeInterval(-190)
+      rule.steps = steps([
+        (.read, "Sources/Checkout/Refund.swift", true), (.edit, "Sources/Checkout/Refund.swift", true),
+        (.test, "swift test --filter RefundTests", false), (.edit, "Sources/Checkout/Refund.swift", true),
+        (.test, "swift test --filter RefundTests", true),
+      ])
+      rule.commands = 2
+      rule.testsPassed = 1
+      rule.testsFailed = 1
+      var tests = HubSubagent(
+        task: "Escrever testes para reembolso com e sem frete, inclusive valores com centavos",
+        role: "testar", agent: .claude, phase: .running, scope: "Tests/CheckoutTests")
+      tests.started = now.addingTimeInterval(-185)
+      tests.after = [rule.id]
+      tests.steps = steps([
+        (.read, "Tests/CheckoutTests/RefundTests.swift", true),
+        (.edit, "Tests/CheckoutTests/RefundTests.swift", true),
+        (.test, "swift test --filter CheckoutTests", nil),
+      ])
+      tests.commands = 1
+      var review = HubSubagent(
+        task: "Revisar o diff e apontar riscos de arredondamento", role: "revisar", agent: .codex,
+        phase: .running)
+      review.after = [tests.id]
+      let docs = HubSubagent(
+        task: "Atualizar o CHANGELOG com a regra nova", role: "implementar", agent: .claude,
+        phase: .running)
+      item.turns = [
+        HubTurn(user: true, text: item.prompt),
+        HubTurn(user: false, text: "4 agentes na lateral.", subagents: [rule, tests, review, docs]),
+      ]
+      item.changes = [
+        AgentChange(at: now, provider: .codex, sub: rule.id, kind: .edit, path: "Sources/Checkout/Refund.swift"),
+        AgentChange(at: now, provider: .claude, sub: tests.id, kind: .create, path: "Tests/CheckoutTests/RefundTests.swift"),
       ]
       return item
     }

@@ -286,37 +286,3 @@ struct ActivityInbox: View {
       }
   }
 }
-
-struct TeamSummary: View {
-  let turn: HubTurn
-  @Environment(\.colorScheme) private var scheme
-  var body: some View {
-    VStack(alignment: .leading, spacing: 10) {
-      if !HubPlan.lateralNote(turn.text) && !turn.text.isEmpty {
-        Text(HubPlan.prose(turn.text)).textSelection(.enabled)
-      }
-      ForEach(turn.subagents) { worker in
-        DisclosureGroup {
-          VStack(alignment: .leading, spacing: 6) {
-            Text(worker.assignment).foregroundStyle(.secondary)
-            if !worker.text.isEmpty {
-              Text(HubPlan.prose(worker.text)).textSelection(.enabled)
-            } else if worker.phase != .running {
-              Text("Sem resposta registrada.").foregroundStyle(.secondary)
-            }
-          }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 6)
-        } label: {
-          HStack(spacing: 7) {
-            AgentIcon(mark: worker.agent, size: 18)
-            Text(worker.agent.name).fontWeight(.medium)
-            Text(HubPlan.seatTitle(worker.role)).lineLimit(1).foregroundStyle(.secondary)
-            Spacer(minLength: 0)
-            Label(worker.phase.label, systemImage: worker.phase.symbol)
-              .foregroundStyle(worker.phase.ink(scheme)).font(.caption)
-          }
-        }
-      }
-    }.font(TypeKit.text(13)).padding(12).background(
-      Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
-  }
-}

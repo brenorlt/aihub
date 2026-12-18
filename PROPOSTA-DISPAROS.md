@@ -15,7 +15,7 @@ Boa parte do motor já está pronta, mas fica escondida atrás das telas de leit
 | Já existe | Onde está |
 | --- | --- |
 | Disparo de Claude Code e Codex pela linha de comando, com sessão retomável | Atividades (`Activity.swift`) |
-| Divisão em até 4 subagentes, cada um no seu worktree e na sua branch | Subagentes + Worktrees |
+| Divisão em subagentes, cada um no seu worktree e na sua branch | Subagentes + Worktrees |
 | Papéis (implementar, revisar), escolha de agente pela cota restante | `HubPlan.organize` |
 | Arquivos alterados por subagente, lidos dos eventos de cada CLI | Alterações (`Changes.swift`) |
 | Cancelar um subagente e as subtarefas dele | `RunControl.swift` |
@@ -60,7 +60,7 @@ O histórico de conversas antigas vira uma aba secundária, ou sai do produto (d
 
 Cada fase vira um PR testável.
 
-**Situação:** Fase 1 implementada na branch `fase-1-plano-aprovavel`. Ela segue os padrões recomendados nas decisões abaixo (o agente principal propõe e você edita, histórico mantido como aba secundária, limite de 4 subagentes, nome "Disparos"). Subagentes vem ligado por padrão e pode ser desligado a cada tarefa (antes se chamava Equipe e começava desligado). Tudo isso pode mudar com as suas respostas.
+**Situação:** Fase 1 no main. Fase 2 (pistas ao vivo, dependências e limite de paralelismo) na branch `fase-2-pistas-ao-vivo`. Padrões usados nas decisões abertas: o agente principal propõe e você edita, histórico mantido como aba secundária, até 8 subagentes por plano com 4 por vez (configurável), nome "Disparos".
 
 | Fase | Entrega | Reaproveita |
 | --- | --- | --- |

@@ -29,7 +29,12 @@ struct PlanReview: View {
       .fixedSize(horizontal: false, vertical: true)
 
       ForEach(Array(cards.enumerated()), id: \.element.id) { index, $card in
-        PlanCardEditor(card: $card, number: index + 1) {
+        PlanCardEditor(
+          card: $card, number: index + 1,
+          earlier: cards.wrappedValue.prefix(index).enumerated().map { n, other in
+            (other.id, HubPlan.number(n) + " · " + other.agent.name)
+          }
+        ) {
           let id = card.id
           withAnimation(.easeInOut(duration: 0.2)) { cards.wrappedValue.removeAll { $0.id == id } }
         }
@@ -76,6 +81,12 @@ struct PlanActions: View {
         + " indisponível. Troque o agente do cartão ou conecte antes de disparar."
     }
     if incomplete { return "Preencha o objetivo de cada subagente." }
+    let now = startingNow
+    if now < cards.count {
+      return now == 0
+        ? "Todos esperam a vez: os outros subagentes ocupam o limite."
+        : (now == 1 ? "1 começa agora" : "\(now) começam agora") + ". Os outros esperam a vez."
+    }
     return "Cada subagente trabalha num worktree próprio."
   }
   private var ready: Bool {
@@ -85,6 +96,10 @@ struct PlanActions: View {
   private var launchTitle: String {
     cards.count == 1 ? "Disparar 1 subagente" : "Disparar \(cards.count) subagentes"
   }
+  // Cards with no dependency start now, up to the free slots; the rest wait their turn.
+  private var startingNow: Int {
+    min(max(0, library.parallel - library.runOwner.count), cards.filter { ($0.after ?? []).isEmpty }.count)
+  }
 
   var body: some View {
     HStack(spacing: 12) {
@@ -92,6 +107,20 @@ struct PlanActions: View {
         .foregroundStyle(ready ? Color.secondary : Color.orange)
       Text(hint).font(TypeKit.text(12)).foregroundStyle(.secondary).lineLimit(2)
         .frame(maxWidth: .infinity, alignment: .leading)
+      Menu {
+        Picker(
+          "Ao mesmo tempo",
+          selection: Binding(get: { library.parallel }, set: { library.setParallel($0) })
+        ) {
+          ForEach(1...HubPlan.limit, id: \.self) { n in Text("\(n)").tag(n) }
+        }
+        .pickerStyle(.inline)
+      } label: {
+        Label("\(library.parallel) por vez", systemImage: "square.stack.3d.up")
+          .font(TypeKit.text(12))
+      }
+      .menuStyle(.borderlessButton).fixedSize()
+      .help("Quantos subagentes rodam ao mesmo tempo. Cada um usa a cota da sua conta.")
       Button("Descartar", role: .destructive) { library.discardPlan(item.id) }
         .buttonStyle(.plain).font(TypeKit.text(13)).foregroundStyle(.secondary)
         .help("Fecha o plano sem abrir nenhum subagente")
@@ -99,7 +128,7 @@ struct PlanActions: View {
         library.approvePlan(item.id)
       } label: {
         Label(launchTitle, systemImage: "paperplane.fill")
-          .font(TypeKit.text(14, .semibold))
+          .font(TypeKit.text(14, .semibold)).lineLimit(1).fixedSize()
           .padding(.horizontal, 14).padding(.vertical, 8)
           .background(ready ? Color.violet : Color.primary.opacity(0.12), in: Capsule())
           .foregroundStyle(ready ? Color.white : Color.secondary)
@@ -120,7 +149,23 @@ struct PlanActions: View {
 private struct PlanCardEditor: View {
   @Binding var card: PlanCard
   let number: Int
+  let earlier: [(UUID, String)]
   let remove: () -> Void
+
+  private var waitsFor: String {
+    let picked = earlier.enumerated().filter { (card.after ?? []).contains($0.element.0) }
+    return picked.isEmpty
+      ? "Começa já" : "Depois de " + picked.map { HubPlan.number($0.offset) }.joined(separator: ", ")
+  }
+  private func waits(_ id: UUID) -> Binding<Bool> {
+    Binding(
+      get: { (card.after ?? []).contains(id) },
+      set: { on in
+        var list = (card.after ?? []).filter { $0 != id }
+        if on { list.append(id) }
+        card.after = list.isEmpty ? nil : list
+      })
+  }
   @Environment(\.colorScheme) private var scheme
 
   private var roles: [String] {
@@ -147,6 +192,18 @@ private struct PlanCardEditor: View {
           }
         }
         .labelsHidden().fixedSize()
+        if !earlier.isEmpty {
+          Menu {
+            ForEach(earlier, id: \.0) { id, title in
+              Toggle(title, isOn: waits(id))
+            }
+          } label: {
+            Label(waitsFor, systemImage: (card.after ?? []).isEmpty ? "play" : "hourglass")
+              .font(TypeKit.text(12))
+          }
+          .menuStyle(.borderlessButton).fixedSize()
+          .help("Escolha quais subagentes precisam terminar antes deste começar")
+        }
         Spacer(minLength: 0)
         Button(action: remove) {
           Image(systemName: "xmark").font(.system(size: 11, weight: .semibold))
