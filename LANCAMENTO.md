@@ -1,8 +1,14 @@
-# AIHub 0.11.1 · Beta pública gratuita
+# AIHub 0.12 · Beta pública gratuita
 
-[Landing page](https://aihub-livid.vercel.app) · [Download do DMG](https://aihub-livid.vercel.app/assets/AIHub-0.11.1-beta-macOS-arm64.dmg) · [SHA-256](https://aihub-livid.vercel.app/assets/AIHub-0.11.1-beta-macOS-arm64.dmg.sha256)
+[Landing page](https://aihub-livid.vercel.app) · [Download do DMG](https://aihub-livid.vercel.app/assets/AIHub-0.12.0-beta-macOS-arm64.dmg) · [SHA-256](https://aihub-livid.vercel.app/assets/AIHub-0.12.0-beta-macOS-arm64.dmg.sha256)
 
 Compatível com macOS 14 ou superior em Apple Silicon. O DMG inclui o app e um atalho para Aplicativos. A assinatura é ad hoc, sem Developer ID ou notarização da Apple. O macOS pode bloquear a abertura. O [guia de instalação](https://aihub-livid.vercel.app/#install) explica a verificação do arquivo e os [avisos da Apple](https://support.apple.com/pt-br/102445). Windows e Linux estão em desenvolvimento.
+
+## Novidades da 0.12
+
+- **Disparos** é a tela inicial. Com **Subagentes** ligado (padrão), o agente principal propõe um plano em cartões e nada roda antes da sua aprovação.
+- Cada cartão tem agente, papel, objetivo, onde mexer, critério de pronto e, se quiser, de quem ele depende.
+- O quadro **Pistas** mostra cada subagente ao vivo: passo atual, comandos, testes, arquivos e tempo. A fila respeita o limite de subagentes ao mesmo tempo (padrão 4, até 8).
 
 ## Atualizar a beta
 
@@ -17,13 +23,13 @@ node prototipo/test-landing.mjs beta
 
 - O empacotamento gera o DMG, verifica a imagem montada, copia o app, valida a assinatura local e executa o autoteste. O gerador atualiza o tamanho do arquivo e o SHA-256. Use um novo número de versão para cada nova distribuição do binário e atualize a versão e os links em `landing-page/index.html` junto com `macos/Info.plist`.
 - A pasta [dist/beta-publica](dist/beta-publica/index.html) contém só os arquivos públicos. [dist/beta-publica.zip](dist/beta-publica.zip) é o pacote do site para hospedagem. O instalador é o DMG dentro de assets.
-- O site está na Vercel (projeto `aihub`, conectado ao repositório privado `brenorlt/aihub`). O [vercel.json](vercel.json) publica `dist/beta-publica/` sem build. Para uma nova publicação, gere a pasta com os comandos acima, faça commit e `git push` na branch `main`: a Vercel publica sozinha. Retire arquivos de versões obsoletas antes do commit e confira o endereço sem login.
+- O site está na Vercel (projeto `aihub`, conectado ao repositório público `brenorlt/aihub`). O [vercel.json](vercel.json) publica `dist/beta-publica/` sem build. Para uma nova publicação, gere a pasta com os comandos acima numa branch e abra um PR: a `main` só aceita mudanças por PR. Depois do merge, a Vercel publica sozinha. Retire arquivos de versões obsoletas antes do commit e confira o endereço sem login.
 - Teste o site publicado com `ORBIT_TEST_URL=https://aihub-livid.vercel.app/ node prototipo/test-landing.mjs beta`. O teste compara o download com a versão local, verifica o SHA-256, monta o disco e testa o app copiado e o Pix. Para validar a primeira abertura com quarentena, use o Safari em outro Mac com as proteções ativas.
 - O contato público para relatos é brenotolentino.dev@gmail.com. A meta de US$ 99 representa um ano do programa da Apple. O site não monitora contribuições nem informa um total recebido.
 
 ## Retirar temporariamente o download
 
-Gere a versão sem instalador com `python3 tools/prepare-site.py` e execute `node prototipo/test-landing.mjs preview`. Troque o `outputDirectory` do [vercel.json](vercel.json) para `dist/pre-lancamento`, faça commit e push, e verifique que os endereços diretos do DMG e do SHA-256 deixaram de responder.
+Gere a versão sem instalador com `python3 tools/prepare-site.py` e execute `node prototipo/test-landing.mjs preview`. Troque o `outputDirectory` do [vercel.json](vercel.json) para `dist/pre-lancamento`, publique por PR, e verifique que os endereços diretos do DMG e do SHA-256 deixaram de responder.
 
 ## Versão futura com Developer ID e notarização
 
