@@ -70,6 +70,7 @@ struct OrbitApp: App {
       checkOutcomes()
       checkBoard()
       checkActivities()
+      checkLanes()
       print("AIHub OK · \(TypeKit.face) · \(TypeKit.mono)")
       exit(0)
     }

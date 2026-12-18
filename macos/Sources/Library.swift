@@ -121,10 +121,12 @@ struct FramedAgent: View {
         Provider.init(rawValue:)))
     hidden = Set(prefs.stringArray(forKey: "orbit.hidden") ?? [])
     usageEnabled = prefs.bool(forKey: "orbit.usageEnabled")
+    let savedParallel = prefs.integer(forKey: "orbit.parallel")
+    parallel = savedParallel == 0 ? 4 : min(max(savedParallel, 1), HubPlan.limit)
     #if FIXTURE_VIEW
       if prefs === UserDefaults.standard {
         if ProcessInfo.processInfo.environment["ORBIT_CAPTURE_PAGE"] == "summary" { page = 3 }
-        if ProcessInfo.processInfo.environment["ORBIT_CAPTURE_PAGE"] == "plan" {
+        if ["plan", "lanes"].contains(ProcessInfo.processInfo.environment["ORBIT_CAPTURE_PAGE"]) {
           runnable = Set(Provider.allCases)
           runnableChecked = true
         }
@@ -298,6 +300,11 @@ struct FramedAgent: View {
   @Published var cancelling = Set<UUID>()
   var isolatedRuns = Set<UUID>()
   var trackers = [UUID: ChangeTracker]()
+  var stepTrackers = [UUID: StepTracker]()
+  var pumping = false
+  var pumpAgain = false
+  // How many subagents may run at once across every activity. Each one uses the account's quota.
+  @Published var parallel = 4
   var delegationAllowed = Set<UUID>()
   var runOwner: [UUID: UUID] = [:]
   var leadDraft: [UUID: String] = [:]
@@ -375,6 +382,10 @@ struct FramedAgent: View {
       }
       if page == 5, ProcessInfo.processInfo.environment["ORBIT_CAPTURE_PAGE"] == "plan" {
         activities = [fixture.samplePlan]
+        activity = activities.first?.id
+      }
+      if page == 5, ProcessInfo.processInfo.environment["ORBIT_CAPTURE_PAGE"] == "lanes" {
+        activities = [fixture.sampleLanes]
         activity = activities.first?.id
       }
       snapshot.rows = fixture.records.filter { $0.i != 3 }.map { r in

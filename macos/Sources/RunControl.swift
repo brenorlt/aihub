@@ -3,7 +3,12 @@ import SwiftUI
 
 extension Library {
   func executing(_ id: UUID) -> Bool {
-    preparations[id] != nil || runs[id] != nil || runOwner.values.contains(id)
+    preparations[id] != nil || runs[id] != nil || runOwner.values.contains(id) || waiting(id)
+  }
+  // Subagents approved but not started yet: in the queue or waiting on another subagent.
+  func waiting(_ id: UUID) -> Bool {
+    activities.first { $0.id == id }?.turns.last { !$0.subagents.isEmpty }?.subagents.contains(
+      where: \.queued) == true
   }
 
   func cancelActivity(_ id: UUID) {
@@ -12,6 +17,11 @@ extension Library {
     delegationAllowed.remove(id)
     closing.remove(id)
     let targets = runs.filter { ($0.key == id || runOwner[$0.key] == id) }
+    // Nothing is running, only queued: there is no process to wait for.
+    if targets.isEmpty && preparations[id] == nil {
+      completeCancellation(id, run: id)
+      return
+    }
     for (key, process) in targets {
       let pid = process.processIdentifier
       guard pid > 1 else { continue }
@@ -43,10 +53,13 @@ extension Library {
       for s in item.turns[t].subagents.indices
       where item.turns[t].subagents[s].id == run
         || (run == id && item.turns[t].subagents[s].phase == .running)
+        || item.turns[t].subagents[s].queued
       {
         item.turns[t].subagents[s].phase = .cancelled
+        item.turns[t].subagents[s].ended = item.turns[t].subagents[s].ended ?? Date()
       }
     }
+    activities[index] = item
     if !executing(id) {
       cancelling.remove(id)
       item.needsReview = false
