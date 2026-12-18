@@ -57,6 +57,9 @@ struct HubSubagent: Codable, Identifiable, Equatable {
   var agent: AgentMark
   var phase: HubPhase = .running
   var text = ""
+  // Contract shown in the plan: where the agent may work and what proves it finished.
+  var scope: String?
+  var done: String?
   var assignment: String { focus.isEmpty ? HubPlan.displayFocus(task) : focus }
 }
 
@@ -72,6 +75,38 @@ struct HubTask: Equatable {
   var role = "executar"
   var focus = ""
   var task: String
+  var scope = ""
+  var done = ""
+}
+
+// One subagent in a plan that waits for the person's approval before anything runs.
+struct PlanCard: Codable, Identifiable, Equatable {
+  var id = UUID()
+  var agent: AgentMark
+  var role = "implementar"
+  var task: String
+  var scope = ""
+  var done = ""
+  init(agent: AgentMark, role: String = "implementar", task: String, scope: String = "", done: String = "") {
+    self.agent = agent
+    self.role = role
+    self.task = task
+    self.scope = scope
+    self.done = done
+  }
+  init(_ task: HubTask) {
+    self.init(
+      agent: task.agent, role: task.role == "executar" ? "implementar" : task.role, task: task.task,
+      scope: task.scope, done: task.done)
+  }
+  var cleaned: PlanCard {
+    var card = self
+    card.task = task.trimmingCharacters(in: .whitespacesAndNewlines)
+    card.scope = scope.trimmingCharacters(in: .whitespacesAndNewlines)
+    card.done = done.trimmingCharacters(in: .whitespacesAndNewlines)
+    return card
+  }
+  var hubTask: HubTask { HubTask(agent: agent, role: role, task: task, scope: scope, done: done) }
 }
 
 // Decode only complete lines. Pipe reads may split a multi-byte UTF-8 character.
@@ -92,16 +127,18 @@ struct AgentLines {
 }
 
 enum HubPlan {
+  static let limit = 4
+  static let roles = ["implementar", "revisar", "testar"]
   static let guide = """
 
     Se der para responder direto, responda em texto e não use o bloco abaixo.
-    Se o pedido tiver partes independentes, não execute essas partes. Termine com este bloco e nada depois:
+    Se o pedido tiver partes que outros agentes podem fazer em paralelo, não execute essas partes e não altere arquivos: proponha um plano. A pessoa revisa e aprova o plano antes de os agentes começarem. Termine com este bloco e nada depois:
 
     ```orbit-subagents
-    [{"agent":"codex","task":"uma tarefa autocontida"},{"agent":"claude","task":"outra tarefa independente"}]
+    [{"agent":"codex","role":"implementar","task":"um objetivo autocontido","scope":"src/checkout","done":"os testes de checkout passam"},{"agent":"claude","role":"revisar","task":"outro objetivo independente","scope":"","done":"lista de riscos com arquivo e linha"}]
     ```
 
-    No máximo 4. agent só pode ser claude ou codex. Cada task se sustenta sozinha.
+    No máximo 4. agent só pode ser claude ou codex. role: implementar, revisar ou testar. Cada task se sustenta sozinha. scope diz onde o agente pode mexer (vazio se for livre). done diz como saber que a parte terminou.
     """
   static func tasks(in text: String) -> [HubTask] {
     guard let start = text.range(of: "```orbit-subagents") else { return [] }
@@ -118,8 +155,13 @@ enum HubPlan {
       guard let name = (row["agent"] as? String)?.lowercased(), ["claude", "codex"].contains(name)
       else { return nil }
       let agent: AgentMark = name == "codex" ? .codex : .claude
-      let role = (row["role"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
-      return HubTask(agent: agent, role: (role?.isEmpty == false ? role! : "executar"), task: task)
+      func field(_ key: String) -> String {
+        (row[key] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+      }
+      let role = field("role")
+      return HubTask(
+        agent: agent, role: role.isEmpty ? "executar" : role, task: task, scope: field("scope"),
+        done: field("done"))
     }
   }
   static func visible(_ text: String) -> String {
@@ -140,8 +182,14 @@ enum HubPlan {
     }
     return lines.joined(separator: "\n\n")
   }
-  static func brief(_ task: String) -> String {
-    "Responda só esta tarefa, em texto curto. Não abra outro agente.\n\n" + task
+  static func brief(_ sub: HubSubagent) -> String {
+    var lines = ["Responda só esta tarefa. Não abra outro agente.", "", "Objetivo: " + sub.task]
+    if let scope = sub.scope, !scope.isEmpty {
+      lines.append("Onde mexer: " + scope + ". Não altere arquivos fora disso.")
+    }
+    if let done = sub.done, !done.isEmpty { lines.append("Pronto quando: " + done) }
+    lines += ["", "No fim, diga em poucas linhas o que fez e como verificou que terminou."]
+    return lines.joined(separator: "\n")
   }
   static func displayFocus(_ task: String) -> String {
     let lines = task.split(whereSeparator: \.isNewline).map {
@@ -178,47 +226,6 @@ enum HubPlan {
   }
   static func lateralNote(_ text: String) -> Bool {
     text == "Um agente na lateral." || text.hasSuffix("agentes na lateral.")
-  }
-  static func organize(
-    _ prompt: String, enabled: Set<Provider>, usage: [Provider: ProviderUsage],
-    blocked: Set<Provider>
-  ) -> [HubTask] {
-    let explicit = requested(in: prompt)
-    if !explicit.isEmpty { return explicit }
-    guard shouldSplit(prompt) else { return [] }
-    let connected = Provider.allCases.filter { enabled.contains($0) }
-    let open = connected.filter { provider in
-      guard !blocked.contains(provider) else { return false }
-      if let left = usage[provider]?.session?.remaining, left <= 5 { return false }
-      return true
-    }
-    let pool = open.isEmpty ? connected.filter { !blocked.contains($0) } : open
-    guard
-      let first = pool.max(by: {
-        (usage[$0]?.session?.remaining ?? 0) < (usage[$1]?.session?.remaining ?? 0)
-      })
-    else { return [] }
-    let focus = lead(prompt)
-    if pool.count == 1 {
-      return [HubTask(agent: AgentMark(first), role: "executar", focus: focus, task: prompt)]
-    }
-    let second =
-      pool.filter { $0 != first }.max(by: {
-        (usage[$0]?.session?.remaining ?? 0) < (usage[$1]?.session?.remaining ?? 0)
-      }) ?? first
-    return [
-      HubTask(
-        agent: AgentMark(first), role: "implementar", focus: focus,
-        task: "Execute a tarefa na pasta e entregue o resultado:\n\n" + prompt),
-      HubTask(
-        agent: AgentMark(second), role: "revisar", focus: focus,
-        task: "Revise a tarefa na pasta. Aponte falhas, riscos e o que falta:\n\n" + prompt),
-    ]
-  }
-  static func shouldSplit(_ prompt: String) -> Bool {
-    let trimmed = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
-    let words = trimmed.split(whereSeparator: \.isWhitespace)
-    return trimmed.count >= 40 && words.count >= 8
   }
   static func requested(in prompt: String) -> [HubTask] {
     var tasks: [HubTask] = []
@@ -276,6 +283,8 @@ struct HubActivity: Codable, Identifiable, Equatable {
   var needsReview: Bool?
   var pinned: Bool?
   var reviewedOperations: Set<UUID>?
+  // A plan waiting for approval. Nothing runs while it is set.
+  var plan: [PlanCard]?
   var events: [HubEvent] = []
   var turns: [HubTurn] = []
   var crew: String {
@@ -543,8 +552,7 @@ extension Library {
     search = ""
     dispatch(
       id: item.id, prompt: body,
-      tasks: team
-        ? HubPlan.organize(body, enabled: available, usage: usage, blocked: quotaBlocked) : [],
+      tasks: team ? HubPlan.requested(in: body) : [],
       provider: choice.provider,
       resume: nil, guide: team)
     return item.id
@@ -565,7 +573,7 @@ extension Library {
           guide: guide)
       }
     } else {
-      openSubs(id, tasks, intro: HubPlan.boardLine(tasks))
+      proposePlan(id, tasks, fromLead: false)
     }
     saveActivities()
   }
@@ -629,7 +637,8 @@ extension Library {
     let body = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !body.isEmpty, !cancelling.contains(id),
       let index = activities.firstIndex(where: { $0.id == id }),
-      activities[index].phase != .running, !executing(id), !treeMaintenance.contains(id),
+      activities[index].phase != .running, activities[index].plan == nil, !executing(id),
+      !treeMaintenance.contains(id),
       team || activities[index].worktrees != nil || !folderInUse(activities[index].folder),
       activities[index].leadTree?.removed != true
     else { return false }
@@ -657,8 +666,7 @@ extension Library {
     let item = activities[index]
     dispatch(
       id: item.id, prompt: body,
-      tasks: team
-        ? HubPlan.organize(body, enabled: available, usage: usage, blocked: quotaBlocked) : [],
+      tasks: team ? HubPlan.requested(in: body) : [],
       provider: provider,
       resume: item.sessionKey, guide: team)
     return true
@@ -689,7 +697,7 @@ extension Library {
     for index in activities.indices {
       var item = activities[index]
       // A folder can contain multiple unrelated chats. Only bind verified CLI session IDs.
-      guard let key = item.sessionKey,
+      guard item.plan == nil, let key = item.sessionKey,
         let chat = snapshot.rows.first(where: {
           $0.key.lowercased() == key && AgentMark($0.source) == item.agent
             && $0.folder == item.workingFolder(run: item.id)
@@ -783,7 +791,7 @@ extension Library {
     let id = item.id
     guard let trees = item.worktrees else {
       guard workers.isEmpty else {
-        fail(id, "Equipe exige worktrees.")
+        fail(id, "Subagentes exigem worktrees.")
         return
       }
       start(item)
@@ -975,7 +983,7 @@ extension Library {
     closing.remove(id)
     let open = activities[index].turns.last(where: { !$0.user })?.subagents.isEmpty != false
     if code == 0, team, !settling, open, !planned.isEmpty {
-      spawn(id, planned)
+      proposePlan(id, planned, fromLead: true)
       return
     }
     let partialFailure =
@@ -1002,8 +1010,57 @@ extension Library {
         phase: code == 0 && !partialFailure ? .done : .failed))
     saveActivities()
   }
-  private func spawn(_ id: UUID, _ tasks: [HubTask]) {
-    openSubs(id, tasks, intro: nil)
+  private func proposePlan(_ id: UUID, _ tasks: [HubTask], fromLead: Bool) {
+    guard let index = activities.firstIndex(where: { $0.id == id }) else { return }
+    let cards = tasks.prefix(HubPlan.limit).map(PlanCard.init)
+    activities[index].plan = Array(cards)
+    activities[index].phase = .waiting
+    activities[index].needsReview = false
+    let count = cards.count == 1 ? "1 subagente" : "\(cards.count) subagentes"
+    activities[index].events.append(
+      HubEvent(
+        text: (fromLead
+          ? activities[index].agent.name + " propôs um plano com " + count
+          : "Plano montado a partir do seu pedido, com " + count)
+          + ". Aguardando aprovação.",
+        phase: .waiting))
+    saveActivities()
+  }
+  // Runs the plan as approved, with any edits. Returns false when nothing could start.
+  @discardableResult func approvePlan(_ id: UUID, _ edited: [PlanCard]? = nil) -> Bool {
+    guard let index = activities.firstIndex(where: { $0.id == id }),
+      let pending = activities[index].plan, !executing(id), !cancelling.contains(id),
+      !hidden.contains(activities[index].folder)
+    else { return false }
+    let cards = (edited ?? pending).map(\.cleaned).filter { !$0.task.isEmpty }
+    guard !cards.isEmpty, cards.count <= HubPlan.limit else { return false }
+    activities[index].plan = nil
+    activities[index].events.append(
+      HubEvent(
+        text: cards.count == 1 ? "Plano aprovado com 1 subagente." : "Plano aprovado com \(cards.count) subagentes.",
+        phase: .running))
+    let afterUser = activities[index].turns.last?.user != false
+    openSubs(id, cards.map(\.hubTask), intro: afterUser ? HubPlan.boardLine(cards.map(\.hubTask)) : nil)
+    return true
+  }
+  // Edits stay on the activity, so leaving the screen keeps them. Saved with the next change.
+  func editPlan(_ id: UUID, _ cards: [PlanCard]) {
+    guard let index = activities.firstIndex(where: { $0.id == id }), activities[index].plan != nil,
+      !executing(id)
+    else { return }
+    activities[index].plan = Array(cards.prefix(HubPlan.limit))
+  }
+  func discardPlan(_ id: UUID) {
+    guard let index = activities.firstIndex(where: { $0.id == id }), activities[index].plan != nil,
+      !executing(id)
+    else { return }
+    activities[index].plan = nil
+    activities[index].phase = .cancelled
+    activities[index].needsReview = false
+    activities[index].events.append(HubEvent(text: "Plano descartado.", phase: .cancelled))
+    activities[index].turns.append(
+      HubTurn(user: false, text: "Plano descartado. Nenhum subagente foi aberto."))
+    saveActivities()
   }
   private func openSubs(_ id: UUID, _ tasks: [HubTask], intro: String?) {
     guard let index = activities.firstIndex(where: { $0.id == id }) else { return }
@@ -1013,13 +1070,15 @@ extension Library {
       let chosen: Provider = task.agent == .codex ? .codex : .claude
       guard ready.contains(chosen) else {
         var blocked = HubSubagent(
-          task: task.task, focus: task.focus, role: task.role, agent: task.agent, phase: .failed)
+          task: task.task, focus: task.focus, role: task.role, agent: task.agent, phase: .failed,
+          scope: task.scope.isEmpty ? nil : task.scope, done: task.done.isEmpty ? nil : task.done)
         blocked.text = chosen.name + " indisponível. Confira a conexão e o limite de uso."
         return blocked
       }
       return HubSubagent(
         task: task.task, focus: task.focus, role: task.role,
-        agent: chosen == .codex ? .codex : .claude)
+        agent: chosen == .codex ? .codex : .claude,
+        scope: task.scope.isEmpty ? nil : task.scope, done: task.done.isEmpty ? nil : task.done)
     }
     if let intro {
       item.turns.append(HubTurn(user: false, text: intro, subagents: subs))
@@ -1056,7 +1115,7 @@ extension Library {
         let provider: Provider = sub.agent == .codex ? .codex : .claude
         self.runOwner[sub.id] = id
         self.launch(
-          current, provider: provider, prompt: HubPlan.brief(sub.task), resume: nil, run: sub.id,
+          current, provider: provider, prompt: HubPlan.brief(sub), resume: nil, run: sub.id,
           lead: false, guide: false)
       }
     }
@@ -1132,7 +1191,9 @@ struct ActivityChat: View {
       })
   }
   @ViewState private var folder = ""
-  @ViewState private var team = false
+  // Subagents are the default way to work. Off only when the person turns them off.
+  @ViewState private var team = true
+  @ViewState private var repoReady: Bool?
   @ViewState private var isolated = false
   @ViewState private var preferred: Provider?
   private var item: HubActivity? {
@@ -1190,8 +1251,10 @@ struct ActivityChat: View {
     return
       "Escolha uma pasta para começar. Agentes disponíveis: \(names). Ao enviar, o agente pode ler e alterar arquivos do projeto."
   }
+  // Worktrees need a Git repository with a commit. Elsewhere the task runs with one agent.
+  private var subagents: Bool { team && repoReady != false }
   private var occupied: Bool {
-    !team && !isolated && item?.worktrees == nil
+    !subagents && !isolated && item?.worktrees == nil
       && library.folderInUse(workingFolder, excluding: id)
   }
   private var canSend: Bool {
@@ -1199,7 +1262,8 @@ struct ActivityChat: View {
       && !workingFolder.isEmpty && !occupied
       && item?.leadTree?.removed != true
       && !(id.map { library.treeMaintenance.contains($0) } ?? false)
-      && item?.phase != .running && choice != nil && !library.hidden.contains(workingFolder)
+      && item?.phase != .running && item?.plan == nil && choice != nil
+      && !library.hidden.contains(workingFolder)
       && !(id.map(library.executing) ?? false) && (id == nil || item != nil)
   }
   private var runningNote: String {
@@ -1233,6 +1297,9 @@ struct ActivityChat: View {
               if let item {
                 ForEach(item.turns) { turn in
                   turnRow(turn, agent: item.agent).id(turn.id.uuidString)
+                }
+                if item.plan?.isEmpty == false {
+                  PlanReview(library: library, item: item).id("plan")
                 }
                 if item.phase == .running {
                   Text(runningNote).font(TypeKit.text(13)).foregroundStyle(.secondary).id("typing")
@@ -1269,8 +1336,10 @@ struct ActivityChat: View {
           }
           .onChange(of: threadStamp, initial: true) { _, _ in
             let target =
-              item?.phase == .running ? "typing" : (item?.turns.last?.id.uuidString ?? "typing")
-            proxy.scrollTo(target, anchor: .bottom)
+              item?.plan != nil
+              ? "plan"
+              : item?.phase == .running ? "typing" : (item?.turns.last?.id.uuidString ?? "typing")
+            proxy.scrollTo(target, anchor: target == "plan" ? .top : .bottom)
           }
         }
         if !railSeats.isEmpty {
@@ -1281,22 +1350,35 @@ struct ActivityChat: View {
       }
       .animation(
         .spring(response: 0.48, dampingFraction: 0.86), value: railSeats.map(\.id).joined())
-      composer
+      if let item, item.plan != nil {
+        PlanActions(library: library, item: item)
+      } else {
+        composer
+      }
     }
     .background(Color(nsColor: .textBackgroundColor))
     .onAppear {
       library.refreshRunnable()
+      team = item.map { $0.worktrees != nil } ?? true
     }
     .onChange(of: id) { _, _ in
-      team = false
+      // New tasks start with subagents. A direct activity keeps its single session.
+      team = item.map { $0.worktrees != nil } ?? true
       isolated = false
       preferred = nil
       folder = ""
     }
+    .task(id: workingFolder) {
+      repoReady = nil
+      let path = workingFolder
+      guard !path.isEmpty else { return }
+      let ready = await Task.detached { OrbitGit.hasCommit(path) }.value
+      if path == workingFolder { repoReady = ready }
+    }
   }
   private var threadStamp: String {
     guard let item else { return sampleNote }
-    return item.id.uuidString + item.phase.rawValue
+    return item.id.uuidString + item.phase.rawValue + (item.plan == nil ? "" : "plan")
       + item.turns.map { turn in
         turn.text + turn.subagents.map { $0.phase.rawValue + $0.text }.joined()
       }.joined(separator: "\n")
@@ -1332,14 +1414,19 @@ struct ActivityChat: View {
             ? "Outro agente está usando esta pasta. Ative Worktree para trabalhar em paralelo."
             : "Outro agente está usando esta pasta. Aguarde ou abra uma atividade com Worktree."
         )
-        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        .font(.caption).foregroundStyle(.secondary).lineLimit(3)
       } else if item?.leadTree?.removed == true {
         Text("Worktree principal removido. Inicie outra atividade para continuar.").foregroundStyle(
           .secondary)
-      } else if team || (item == nil && isolated) {
+      } else if team && repoReady == false {
+        Text(
+          "Subagentes precisam de um repositório Git com pelo menos um commit. Nesta pasta, um agente trabalha sozinho."
+        )
+        .font(.caption).foregroundStyle(.secondary).lineLimit(3)
+      } else if subagents || (item == nil && isolated) {
         let note =
-          team
-          ? "Cada agente usa uma cópia Git e compartilha os resultados com a equipe."
+          subagents
+          ? "O agente principal propõe um plano e você aprova antes de disparar. Cada subagente usa uma cópia Git."
           : "O agente trabalha em uma cópia Git."
         let base =
           item?.leadTree != nil
@@ -1348,9 +1435,12 @@ struct ActivityChat: View {
           note + " " + base
             + (item != nil && item?.worktrees == nil ? " Isso inicia uma nova sessão." : "")
         )
-        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        .font(.caption).foregroundStyle(.secondary).lineLimit(3)
       }
-      TextField("Tarefa", text: draft, axis: .vertical).id(id)
+      TextField(
+        "Tarefa", text: draft,
+        prompt: Text(item == nil ? "O que os agentes devem fazer?" : "Responder"), axis: .vertical
+      ).id(id)
         .textFieldStyle(.plain)
         .font(TypeKit.text(16))
         .lineLimit(1...8)
@@ -1419,12 +1509,17 @@ struct ActivityChat: View {
     }
   }
   @ViewBuilder private var executionControls: some View {
-    if item == nil && !team {
+    if item == nil && !subagents {
       Toggle("Worktree", isOn: $isolated).toggleStyle(.checkbox).controlSize(.small).fixedSize()
         .help("Usar uma branch e uma pasta separadas para esta atividade")
     }
-    Toggle("Equipe", isOn: $team).toggleStyle(.switch).controlSize(.small).fixedSize()
-      .help("Permitir que os agentes ativos dividam o trabalho")
+    Toggle("Subagentes", isOn: $team).toggleStyle(.switch).controlSize(.small).fixedSize()
+      .disabled(repoReady == false)
+      .help(
+        repoReady == false
+          ? "Disponível em repositórios Git com pelo menos um commit"
+          : "O agente principal propõe subagentes e você aprova o plano antes de disparar. Desligue para trabalhar com um agente só."
+      )
     Button(action: send) {
       Image(systemName: "arrow.up").font(.system(size: 13, weight: .bold))
         .frame(width: 28, height: 28)
@@ -1439,11 +1534,12 @@ struct ActivityChat: View {
     let text = field.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)
     guard canSend else { return }
     if let item {
-      guard library.reply(item.id, text, team: team) else { return }
+      guard library.reply(item.id, text, team: subagents) else { return }
     } else {
       guard
         library.startActivity(
-          prompt: text, folder: workingFolder, team: team, preferred: preferred, isolated: isolated)
+          prompt: text, folder: workingFolder, team: subagents, preferred: preferred,
+          isolated: isolated)
           != nil
       else {
         return
@@ -1602,34 +1698,34 @@ func checkActivities() {
     in: "Quero as duas.\n- claude: resume em uma frase\n- codex: diga pronto")
   precondition(asked.count == 2 && asked[0].agent == .claude && asked[1].task == "diga pronto")
   precondition(HubPlan.requested(in: "só uma pergunta").isEmpty)
-  let task = "Revise o fluxo de atividades e diga o que falta para disparar subagentes com clareza"
-  let blocked = HubPlan.organize(
-    task, enabled: [.claude, .codex],
-    usage: [
-      .claude: ProviderUsage(session: UsageWindow(remaining: 40, resetsAt: nil)),
-      .codex: ProviderUsage(session: UsageWindow(remaining: 2, resetsAt: nil)),
-    ], blocked: [])
-  precondition(blocked.count == 1 && blocked[0].agent == .claude && blocked[0].role == "executar")
-  let both = HubPlan.organize(
-    task, enabled: [.claude, .codex],
-    usage: [
-      .claude: ProviderUsage(session: UsageWindow(remaining: 40, resetsAt: nil)),
-      .codex: ProviderUsage(session: UsageWindow(remaining: 80, resetsAt: nil)),
-    ], blocked: [.codex])
-  precondition(both.count == 1 && both[0].agent == .claude)
-  let open = HubPlan.organize(
-    task, enabled: [.claude, .codex],
-    usage: [
-      .claude: ProviderUsage(session: UsageWindow(remaining: 40, resetsAt: nil)),
-      .codex: ProviderUsage(session: UsageWindow(remaining: 80, resetsAt: nil)),
-    ], blocked: [])
-  precondition(open.count == 2 && open[0].agent == .codex && open[0].role == "implementar")
-  precondition(open[1].role == "revisar" && HubPlan.seatTitle(open[1].role) == "Testar")
+  let contract = """
+    Plano.
+
+    ```orbit-subagents
+    [{"agent":"codex","role":"implementar","task":"corrigir o frete","scope":"src/checkout","done":"testes de frete passam"},{"agent":"claude","role":"revisar","task":"revisar o diff"}]
+    ```
+    """
+  let proposed = HubPlan.tasks(in: contract)
+  precondition(proposed.count == 2 && proposed[0].scope == "src/checkout")
+  precondition(proposed[0].done == "testes de frete passam" && proposed[1].scope.isEmpty)
+  let cards = proposed.map(PlanCard.init)
+  precondition(cards[0].role == "implementar" && cards[1].role == "revisar")
+  precondition(PlanCard(asked[0]).role == "implementar" && PlanCard(asked[0]).task == "resume em uma frase")
+  var spaced = cards[0]
+  spaced.task = "  corrigir  \n"
+  precondition(spaced.cleaned.task == "corrigir")
+  let briefed = HubPlan.brief(
+    HubSubagent(task: "corrigir o frete", agent: .codex, scope: "src/checkout", done: "testes passam"))
+  precondition(briefed.hasPrefix("Responda só esta tarefa"))
+  precondition(briefed.contains("Objetivo: corrigir o frete") && briefed.contains("Onde mexer: src/checkout"))
+  precondition(briefed.contains("Pronto quando: testes passam"))
+  let bare = HubPlan.brief(HubSubagent(task: "ler", agent: .claude))
+  precondition(!bare.contains("Onde mexer") && !bare.contains("Pronto quando"))
+  precondition(HubPlan.seatTitle("revisar") == "Testar")
   precondition(HubPlan.seatTitle("implementar") == "Desenvolvedor")
-  precondition(HubPlan.boardLine(open) == "2 agentes na lateral.")
+  precondition(HubPlan.boardLine(proposed) == "2 agentes na lateral.")
   precondition(HubPlan.prose("## Título\n**Código** `src`") == "Título\nCódigo src")
   precondition(HubPlan.lateralNote("2 agentes na lateral."))
-  precondition(HubPlan.organize("oi", enabled: [.claude], usage: [:], blocked: []).isEmpty)
   precondition(
     HubPlan.displayFocus("Execute a tarefa na pasta e entregue o resultado:\n\nLer o README")
       == "Ler o README")

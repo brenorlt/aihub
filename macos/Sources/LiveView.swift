@@ -43,7 +43,7 @@ struct LiveView: View {
             .navigationTitle(
               library.page == 5
                 ? (library.visibleActivities.first { $0.id == library.activity }?.title
-                  ?? "Atividades")
+                  ?? "Disparos")
                 : (library.focused?.project ?? "AIHub")
             )
             .navigationSubtitle(subtitle)
@@ -153,13 +153,13 @@ struct LiveView: View {
         FreeBadge()
       }.padding(.bottom, 12)
       link(
+        "Disparos", "paperplane", active: library.page == 5,
+        count: library.attentionCount == 0 ? nil : library.attentionCount
+      ) { library.navigate(5) }
+      link(
         "Início", "house", active: library.page == 4,
         count: library.activeRequests.isEmpty ? nil : library.activeRequests.count
       ) { library.navigate(4) }
-      link(
-        "Atividades", "bubble.left.and.text.bubble.right", active: library.page == 5,
-        count: library.reviewQueue.isEmpty ? nil : library.reviewQueue.count
-      ) { library.navigate(5) }
       ForEach(0..<4, id: \.self) { n in
         link(
           sections[n], symbols[n],

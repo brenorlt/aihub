@@ -12,13 +12,13 @@ A identidade usa Geist, Geist Mono, violeta e azul. A prioridade no produto é m
 
 **Worktrees → Revisar e integrar** permite aprovar arquivos de cada agente, comparar as versões lado a lado e resolver conflitos por trecho. Integre a seleção diretamente no projeto, com a opção de criar um commit local. Veja o [guia de merge](macos/LEITURA-LOCAL.md#merge-pelo-aihub) e a [tela de revisão](macos/Merge-exemplo.png).
 
-**Atividades → Equipe** executa Claude Code e Codex em paralelo. Escolha um projeto Git com pelo menos um commit. Cada participante trabalha em uma pasta e branch próprias. Abra **Worktrees** para revisar o resultado de cada um e exportar patches. Para duas atividades independentes, marque **Worktree** em cada uma. Veja o [exemplo de execução](macos/LEITURA-LOCAL.md#git-worktrees).
+**Disparos** trabalha com subagentes por padrão: Claude Code e Codex rodam em paralelo. O agente principal propõe um plano com objetivo, escopo e critério de pronto para cada subagente, e nada roda antes da sua aprovação. Escolha um projeto Git com pelo menos um commit. Cada participante trabalha em uma pasta e branch próprias. Abra **Worktrees** para revisar o resultado de cada um e exportar patches. Para trabalhar com um agente só, desligue **Subagentes**. Para duas atividades independentes nesse modo, marque **Worktree** em cada uma. Veja o [exemplo de execução](macos/LEITURA-LOCAL.md#git-worktrees).
 
-A fila **Atividades → Revisar** separa resultados de execuções das perguntas do Início. Use ⇧⌘U para percorrer pendências. Em **Alterações**, confira o progresso por arquivo e use **Pedir ajuste** para preparar uma mensagem. Consulte a [comparação dos seis produtos e prioridades](PESQUISA-ORBIT-06.md).
+A fila **Disparos → Revisar** separa resultados de execuções das perguntas do Início. Use ⇧⌘U para percorrer pendências. Em **Alterações**, confira o progresso por arquivo e use **Pedir ajuste** para preparar uma mensagem. Consulte a [comparação dos seis produtos e prioridades](PESQUISA-ORBIT-06.md).
 
 ### Modo local
 
-Use **Início** para revisar perguntas e **Conversas** para explorar os históricos em modo de leitura. Em **Atividades**, escolha a pasta e confira o agente antes de enviar uma tarefa real. Acompanhe os arquivos por agente em **Alterações** e use **Cancelar** para parar a atividade e suas subtarefas. **Histórico e privacidade** permite definir prazos locais e excluir atividades. O modo **Equipe** e a consulta online de limites são opcionais. Consulte a [revisão da versão](REVISAO.md) para ver as mudanças e limitações.
+Use **Início** para revisar perguntas e **Conversas** para explorar os históricos em modo de leitura. Em **Disparos**, escolha a pasta e confira o agente antes de enviar uma tarefa real. Acompanhe os arquivos por agente em **Alterações** e use **Cancelar** para parar a atividade e suas subtarefas. **Histórico e privacidade** permite definir prazos locais e excluir atividades. **Subagentes** vem ligado e pode ser desligado a cada tarefa. A consulta online de limites é opcional. Consulte a [revisão da versão](REVISAO.md) para ver as mudanças e limitações.
 
 ### Modo demonstração
 

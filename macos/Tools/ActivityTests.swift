@@ -32,6 +32,11 @@ import Foundation
           echo novo > "arquivo novo.txt"
           sleep 0.3 ;;
         *"erro de teste"*) printf '%s' '{"type":"turn.failed","error":{"message":"Falha simulada"}}'; exit 1 ;;
+        *planejar-teste*orbit-subagents*)
+          echo '{"type":"item.completed","item":{"id":"p1","type":"file_change","status":"completed","changes":[{"path":"src/Checkout.swift","kind":"update"}]}}'
+          echo '{"type":"thread.started","thread_id":"\(key)"}'
+          printf '%s' '{"type":"item.completed","item":{"type":"agent_message","text":"Proponho duas partes.\\n\\n```orbit-subagents\\n[{\\"agent\\":\\"codex\\",\\"role\\":\\"implementar\\",\\"task\\":\\"parte um\\",\\"scope\\":\\"src\\",\\"done\\":\\"arquivo criado\\"},{\\"agent\\":\\"claude\\",\\"role\\":\\"revisar\\",\\"task\\":\\"parte dois\\"}]\\n```"}}'
+          exit 0 ;;
       esac
       case "$1" in
         exec)
@@ -84,7 +89,9 @@ import Foundation
       p.waitUntilExit()
       precondition(p.terminationStatus == 0)
     }
+    precondition(!OrbitGit.hasCommit(folder))
     try git(folder, "init", "-q")
+    precondition(!OrbitGit.hasCommit(folder))
     do {
       _ = try await library.git.create(project: folder, id: UUID(), provider: .codex, basedOn: nil)
       fatalError("Repositório sem commit aceito")
@@ -93,6 +100,7 @@ import Foundation
     try Data("teste".utf8).write(to: project.appendingPathComponent("src/nome.txt"))
     try git(folder, "add", ".")
     try git(folder, "commit", "-qm", "Base")
+    precondition(OrbitGit.hasCommit(folder) && OrbitGit.hasCommit(folder + "/src"))
     try Data("em edição\n".utf8).write(to: shared)
     func content(_ tree: OrbitTree) throws -> String {
       try String(contentsOfFile: tree.checkout + "/shared.txt", encoding: .utf8)
@@ -121,7 +129,28 @@ import Foundation
     precondition(library.activities[0].phase == .failed)
     precondition(library.reviewQueue.map(\.id) == [id])
     precondition(library.activities[0].turns.last?.text == "Falha simulada")
-    _ = library.startActivity(prompt: prompt, folder: folder, team: true, preferred: .codex)
+    let planned = library.startActivity(
+      prompt: "planejar-teste: divida o checkout entre os agentes", folder: folder, team: true,
+      preferred: .codex)!
+    try await waitForRuns()
+    let proposal = library.activities[0].plan ?? []
+    if proposal.count != 2 { fatalError("Plano ausente: " + String(describing: library.activities[0].turns)) }
+    precondition(library.activities[0].phase == .waiting && library.runs.isEmpty)
+    precondition(proposal[0].agent == .codex && proposal[0].scope == "src" && proposal[0].done == "arquivo criado")
+    precondition(proposal[1].agent == .claude && proposal[1].role == "revisar")
+    precondition(library.activities[0].turns.allSatisfy { $0.subagents.isEmpty })
+    precondition(library.activities[0].worktrees?.count == 1)
+    precondition(library.attentionCount == 2 && library.reviewQueue.map(\.id) == [id])
+    precondition(!library.reply(planned, "não enquanto há plano", team: true))
+    var empty = proposal
+    empty[0].task = "   "
+    empty.removeLast()
+    precondition(!library.approvePlan(planned, empty) && library.activities[0].plan != nil)
+    library.editPlan(planned, proposal + proposal + proposal)
+    precondition(library.activities[0].plan?.count == HubPlan.limit)
+    library.editPlan(planned, proposal)
+    precondition(library.approvePlan(planned, proposal))
+    precondition(!library.approvePlan(planned))
     try await waitForRuns()
     let trees = library.activities[0].worktrees ?? []
     if trees.count != 3 || library.activities[0].phase != .done {
@@ -129,6 +158,8 @@ import Foundation
     }
     let crew = library.activities[0].turns.flatMap(\.subagents)
     precondition(crew.count == 2 && crew.allSatisfy { $0.phase == .done })
+    precondition(crew[0].scope == "src" && crew[0].done == "arquivo criado" && crew[1].scope == nil)
+    precondition(library.activities[0].plan == nil && library.attentionCount == library.reviewQueue.count)
     precondition(library.activities[0].phase == .done)
     precondition(library.runOwner.isEmpty && library.closing.isEmpty)
     precondition(Set(trees.map(\.branch)).count == 3 && Set(trees.map(\.checkout)).count == 3)
@@ -217,6 +248,8 @@ import Foundation
     let partial = library.startActivity(
       prompt: "claude: falha-parcial\ncodex: responder", folder: folder, team: true,
       preferred: .codex)!
+    precondition(library.activities[0].plan?.count == 2 && library.runs.isEmpty)
+    precondition(library.approvePlan(partial))
     try await waitForRuns()
     precondition(library.activities[0].agent == .codex)
     precondition(library.activities[0].phase == .failed && library.activities[0].pendingReview)
@@ -252,6 +285,7 @@ import Foundation
     let batch = library.startActivity(
       prompt: "claude: aguardar cancelamento\ncodex: aguardar cancelamento", folder: folder,
       team: true)!
+    precondition(library.approvePlan(batch))
     for _ in 0..<250 {
       if library.runs.count == 3 { break }
       try await Task.sleep(for: .milliseconds(20))
@@ -280,8 +314,16 @@ import Foundation
     library.deleteActivities([batch])
     precondition(!HubActivity.load(from: store).contains { $0.id == batch })
 
+    let discarded = library.startActivity(
+      prompt: "claude: não rodar\ncodex: não rodar", folder: folder, team: true)!
+    library.discardPlan(discarded)
+    precondition(library.activities[0].phase == .cancelled && library.activities[0].plan == nil)
+    precondition(library.activities[0].worktrees == [] && !library.busy)
+    precondition(!library.approvePlan(discarded))
+    library.deleteActivities([discarded])
     let pending = library.startActivity(
       prompt: "claude: ok\ncodex: ok", folder: folder, team: true)!
+    precondition(library.approvePlan(pending))
     library.cancelActivity(pending)
     try await waitForRuns()
     precondition(library.activities[0].phase == .cancelled && library.activities[0].worktrees == [])
@@ -324,6 +366,7 @@ import Foundation
     try git(folder, "commit", "-qm", "Avançar origem", "--", "src/nome.txt")
     precondition(
       library.reply(teamID, "claude: tarefa posterior\ncodex: tarefa posterior", team: true))
+    precondition(library.approvePlan(teamID))
     try await waitForRuns()
     let resumed = library.activities.first { $0.id == teamID }!
     precondition(resumed.phase == .done && resumed.worktrees?.count == 5)

@@ -165,6 +165,41 @@ typealias ViewState<Value> = SwiftUI.State<Value>
 
 #if FIXTURE_VIEW
   extension Store {
+    // A plan proposed by the lead agent, waiting for approval.
+    var samplePlan: HubActivity {
+      let prompt =
+        "Implemente o reembolso parcial no checkout, com o frete opcional, e garanta que os testes cubram os dois casos."
+      var item = HubActivity(
+        title: "Reembolso parcial no checkout", prompt: prompt, folder: "/Projetos/Payflow",
+        created: Date().addingTimeInterval(-240), agent: .claude, reason: "", phase: .waiting)
+      item.worktrees = []
+      item.turns = [
+        HubTurn(user: true, text: prompt),
+        HubTurn(
+          user: false,
+          text:
+            "Separei em três partes independentes. A regra fica com o Codex, os testes com o Claude Code e a revisão final com o Codex."
+        ),
+      ]
+      item.plan = [
+        PlanCard(
+          agent: .codex, role: "implementar",
+          task: "Calcular o reembolso parcial com a opção de incluir o frete",
+          scope: "Sources/Checkout/Refund.swift", done: "swift test --filter RefundTests passa"),
+        PlanCard(
+          agent: .claude, role: "testar",
+          task: "Escrever testes para reembolso com e sem frete, inclusive valores com centavos",
+          scope: "Tests/CheckoutTests", done: "Novos testes cobrem frete incluído e excluído"),
+        PlanCard(
+          agent: .codex, role: "revisar",
+          task: "Revisar o diff e apontar riscos de arredondamento",
+          done: "Lista de riscos com arquivo e linha"),
+      ]
+      item.events = [
+        HubEvent(text: "Claude Code propôs um plano com 3 subagentes. Aguardando aprovação.", phase: .waiting)
+      ]
+      return item
+    }
     var sampleWork: [HubActivity] {
       let samples: [(String, String, AgentMark, HubPhase, Int)] = [
         ("Validar convites por e-mail", "Atlas", .codex, .done, 3),

@@ -135,7 +135,7 @@ struct OrbitApp: App {
       CommandMenu("AIHub · Navegação") {
         if isLocal { Button("Início") { library.navigate(4) }.keyboardShortcut("0") }
         if isLocal {
-          Button("Atividades") { library.navigate(5) }.keyboardShortcut("5")
+          Button("Disparos") { library.navigate(5) }.keyboardShortcut("5")
           Button("Próximo resultado para revisar") { library.openReview(next: true) }
             .disabled(library.reviewQueue.isEmpty).keyboardShortcut(
               "u", modifiers: [.command, .shift])
@@ -180,7 +180,7 @@ struct OrbitApp: App {
         }.pickerStyle(.segmented)
         Text(
           isLocal
-            ? "O histórico é somente leitura. Em Atividades, enviar uma tarefa executa os agentes na pasta escolhida."
+            ? "O histórico é somente leitura. Em Disparos, enviar uma tarefa executa os agentes na pasta escolhida."
             : "Demonstração com dados fictícios."
         )
         .foregroundStyle(.secondary)
@@ -335,7 +335,7 @@ struct Workspace: View {
       VStack(alignment: .leading, spacing: 16) {
         Text("Histórico deste Mac").font(TypeKit.text(21, .semibold))
         Text(
-          "Importe o histórico local do Claude Code e do Codex. Uma prévia fica salva no Mac. Em Atividades, você pode enviar tarefas aos agentes."
+          "Importe o histórico local do Claude Code e do Codex. Uma prévia fica salva no Mac. Em Disparos, você pode enviar tarefas aos agentes."
         )
         Button("Conectar as duas fontes") {
           sources = false

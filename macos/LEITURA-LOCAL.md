@@ -35,17 +35,19 @@ Abra **Resumo** pela barra lateral ou **Ver resumo** no Início. Escolha um dia 
 
 O resumo respeita a retenção, as fontes e pastas visíveis. Para atividades anteriores à versão 0.9, os estados históricos dependem dos eventos que o AIHub já tinha salvo. Na demonstração, os dois dias e estados são fictícios. Veja exemplos da página local nos modos [claro](Resumo-exemplo.png) e [escuro](Resumo-escuro.png).
 
-## Atividades · ⌘5
+## Disparos · ⌘5
 
-1. Abra **Atividades**. O AIHub verifica o estado dos comandos instalados para as fontes habilitadas. Se necessário, clique em **Conectar** para iniciar a autenticação pelo Terminal.
+**Disparos** é a tela inicial. Ela reúne as tarefas enviadas aos agentes, os planos que aguardam aprovação e os resultados a revisar.
+
+1. Abra **Disparos**. O AIHub verifica o estado dos comandos instalados para as fontes habilitadas. Se necessário, clique em **Conectar** para iniciar a autenticação pelo Terminal.
 2. Escolha uma pasta. No menu de agente principal, mantenha Automático ou escolha Claude Code ou Codex. A seleção manual indisponível impede o envio. Confira o agente exibido e envie com ⌘Return. O CLI pode enviar conteúdo ao provedor, consumir cota e modificar arquivos conforme suas permissões. Use uma pasta de teste na primeira vez.
-3. **Equipe** começa desativada. Ative para permitir subtarefas e compartilhamento do pedido e dos resultados entre agentes ativos. O AIHub pode dividir tarefas maiores entre implementação e revisão. Para indicar tarefas, use linhas que comecem com `claude:` e `codex:`.
+3. **Subagentes** vem ligado. O agente principal propõe um plano com até quatro subagentes. Nenhum subagente começa antes da sua aprovação. Cada cartão do plano tem agente, papel (implementar, revisar ou testar), objetivo, onde mexer e como saber que terminou. Edite, remova ou adicione cartões e clique em **Disparar** (⌘Return). **Descartar** fecha o plano sem abrir subagentes. Linhas que comecem com `claude:` e `codex:` viram o plano direto, sem passar pelo agente principal. Desligue **Subagentes** para trabalhar com um agente só. Em pastas sem Git ou sem commit, o AIHub desliga a opção e a tarefa roda com um agente. Ao abrir uma atividade direta, a opção começa desligada para manter a mesma sessão.
 4. Ao responder em uma atividade, o AIHub mantém o provedor original e usa o ID da sessão quando disponível. Se o CLI não informou um ID, um novo envio pode iniciar uma sessão nova. Ao reabrir o app, confira a sessão antes de reenviar uma execução interrompida.
 5. Para ver capacidade restante de 5 horas e da semana, ative **Fontes locais → Consultar limites de uso**. Essa opção vem desligada. A cada três minutos, o AIHub pode consultar os provedores habilitados usando as credenciais de sessão locais. Para Claude, tenta primeiro a medição do app de desktop. Essa consulta não inclui conversas.
 
 ### Git Worktrees
 
-Com os dois agentes conectados, escolha uma pasta de um repositório Git que já tenha pelo menos um commit. Ative **Equipe** e envie um pedido com uma linha por agente.
+Com os dois agentes conectados, escolha uma pasta de um repositório Git que já tenha pelo menos um commit. Com **Subagentes** ligado, envie um pedido com uma linha por agente. O plano aparece com um cartão por linha. Confira e clique em **Disparar**.
 
 ```text
 claude: Adicione uma validação de e-mail no formulário de cadastro.
@@ -55,7 +57,7 @@ codex: Escreva testes para e-mail inválido no formulário de cadastro.
 O AIHub prepara um worktree para o agente principal e outro para cada subtarefa. As subtarefas são executadas em paralelo. A síntese final é solicitada em texto ao principal. Para conversas independentes, crie duas atividades com **Worktree** marcado e escolha um agente em cada uma. Sem essas opções, a execução usa a pasta original. O AIHub bloqueia uma segunda execução direta no mesmo repositório enquanto a primeira estiver em curso.
 
 - **Base.** O AIHub usa o commit de HEAD quando cria a primeira cópia. Mudanças locais sem commit, arquivos ignorados e dependências instaladas localmente ficam de fora. Se escolher uma subpasta, ela precisa existir no commit. A preparação preserva esse caminho relativo. Cada nova subtarefa parte da mesma base, sem as edições das outras cópias.
-- **Continuação.** O principal reutiliza seu worktree ao responder. Ao ativar Equipe em uma atividade direta, o AIHub inicia uma nova sessão do CLI em uma cópia isolada. A conversa anterior fica no histórico. Se a cópia desaparecer ou a branch mudar, a execução para. A pasta original nunca é usada como alternativa.
+- **Continuação.** O principal reutiliza seu worktree ao responder. Ao ligar Subagentes em uma atividade direta, o AIHub inicia uma nova sessão do CLI em uma cópia isolada. A conversa anterior fica no histórico. Se a cópia desaparecer ou a branch mudar, a execução para. A pasta original nunca é usada como alternativa.
 - **Comparação.** Abra **Worktrees** e escolha o participante. Atualize para ver as diferenças em relação ao commit inicial, inclusive commits da branch e alterações feitas pelo Terminal. O painel lista arquivos novos ainda sem rastreamento. Confira o conteúdo pelo Finder. Arquivos ignorados ficam fora do patch. A prévia do diff é limitada a 80 mil caracteres e as comparações e exportações a 32 MB por operação.
 - **Exportação.** Use **Exportar patch** se quiser uma cópia das mudanças em arquivo. Marque a inclusão de arquivos novos apenas após revisá-los. Patches podem conter dados sensíveis.
 - **Limpeza.** Cancelar ou excluir uma atividade e expirar o histórico preservam os worktrees e as branches. Antes de excluir o histórico, use **Remover cópia** para liberar espaço. A ação exige confirmação, preserva a branch e recusa cópias com alterações ou arquivos locais, inclusive ignorados. Remover a cópia principal encerra a possibilidade de responder nessa atividade. Use `git worktree list` no projeto para localizar as cópias mesmo depois da exclusão do histórico.
@@ -63,7 +65,7 @@ O AIHub prepara um worktree para o agente principal e outro para cada subtarefa.
 
 ### Merge pelo AIHub
 
-Depois que a execução terminar, abra **Atividades → Worktrees**, escolha o agente e clique em **Revisar e integrar**. Confira a pasta, a branch que está aberta no projeto de origem e o commit mostrado no topo. O AIHub usa essa branch como destino. A seleção começa vazia.
+Depois que a execução terminar, abra **Disparos → Worktrees**, escolha o agente e clique em **Revisar e integrar**. Confira a pasta, a branch que está aberta no projeto de origem e o commit mostrado no topo. O AIHub usa essa branch como destino. A seleção começa vazia.
 
 1. Escolha um arquivo na lista. **Diff do agente** compara a versão do agente com a base da atividade. **Lado a lado** compara o arquivo que está no projeto agora com o do agente. **Editar resultado** permite ajustar o texto que será gravado.
 2. Clique em **Aprovar arquivo**, **Aprovar exclusão** ou **Aprovar edição**. Pelo menu da lista, você também pode aprovar modificações sem conflitos em lote. Arquivos novos e exclusões exigem escolha individual. As ações de revisão na janela **Alterações** são independentes da aprovação para merge.
@@ -85,11 +87,11 @@ Veja o painel em [modo claro](Merge-exemplo.png) e [modo escuro](Merge-escuro.pn
 - **Revisar** mostra os resultados novos, inclusive falhas. As atividades fixadas aparecem primeiro, seguidas pelas falhas e pelos demais resultados. O número na barra lateral conta resultados para revisar. Use ⇧⌘U para percorrê-los ou entre pelo botão **Revisar resultados** no Início. Perguntas dos chats continuam na fila do Início.
 - **Marcar como visto** retira o resultado da fila. Clique em **Visto** para devolvê-lo. A próxima conclusão ou falha abre uma nova revisão. Cancelamentos e atividades antigas não entram automaticamente. As marcações não alteram o prazo de retenção.
 - Em tarefas de equipe, expanda cada participante para ver o pedido e o resultado. Se uma subtarefa falhar, o estado final registra falha mesmo que o agente principal termine a síntese.
-- Rascunhos não enviados ficam em memória e acompanham a atividade ao navegar. São perdidos ao encerrar o app, excluir a atividade ou voltar à demonstração. Ao começar uma nova atividade, confirme novamente pasta, agente e modo Equipe.
+- Rascunhos não enviados ficam em memória e acompanham a atividade ao navegar. São perdidos ao encerrar o app, excluir a atividade ou voltar à demonstração. Ao começar uma nova atividade, confirme novamente pasta, agente e a opção Subagentes.
 
 ### Cancelar uma execução
 
-Em **Atividades**, clique em **Cancelar** na conversa aberta ou use **Cancelar execução** no menu de contexto da lista. Também é possível cancelar na janela de alterações. O AIHub pede a parada do processo principal e das subtarefas dessa atividade. Após dois segundos, força a parada dos processos ainda em execução nos grupos que iniciou. O estado passa de **Cancelando** para **Cancelada** quando as execuções terminam. Não há nova delegação nem síntese final. Você pode enviar um novo pedido na mesma atividade.
+Em **Disparos**, clique em **Cancelar** na conversa aberta ou use **Cancelar execução** no menu de contexto da lista. Também é possível cancelar na janela de alterações. O AIHub pede a parada do processo principal e das subtarefas dessa atividade. Após dois segundos, força a parada dos processos ainda em execução nos grupos que iniciou. O estado passa de **Cancelando** para **Cancelada** quando as execuções terminam. Não há nova delegação nem síntese final. Você pode enviar um novo pedido na mesma atividade.
 
 A parada não desfaz edições, comandos já executados ou uso de cota. Uma operação externa, remota ou iniciada fora desses grupos pode continuar. Só é possível cancelar processos iniciados e acompanhados pelo AIHub, não sessões importadas ou disparadas em outro aplicativo.
 
@@ -101,13 +103,13 @@ O AIHub registra os eventos de edição que o CLI informa como concluídos dentr
 
 Marque cada arquivo após conferi-lo. A marca vale apenas para as operações do agente filtrado, ou para todos se o filtro estiver em **Todos**. Se o arquivo receber uma nova edição, ele volta a ficar pendente. A busca por caminho e **Só pendentes** ajudam a concluir a lista. A revisão do arquivo e a marcação da atividade como vista são independentes.
 
-Em **Pedir ajuste**, descreva o que mudar. **Adicionar ao rascunho** inclui caminho e comentário na mensagem da atividade, preservando o texto existente. Você pode comentar vários arquivos. **Ver rascunho** volta à conversa. Revise o agente principal, a opção Equipe e o texto antes de enviar. Nenhuma mensagem é enviada ao marcar um arquivo ou adicionar uma observação.
+Em **Pedir ajuste**, descreva o que mudar. **Adicionar ao rascunho** inclui caminho e comentário na mensagem da atividade, preservando o texto existente. Você pode comentar vários arquivos. **Ver rascunho** volta à conversa. Revise o agente principal, a opção Subagentes e o texto antes de enviar. Nenhuma mensagem é enviada ao marcar um arquivo ou adicionar uma observação.
 
 Quando o agente fornece o trecho alterado, **Ver trecho desta sessão** mostra uma prévia de até 6.000 caracteres. O registro persistente guarda os metadados e as contagens de linhas disponíveis, sem o conteúdo do trecho. As mensagens do próprio agente podem conter código.
 
 ## Histórico e privacidade
 
-Abra **AIHub · Navegação → Histórico e privacidade**, **Fontes locais → Histórico e privacidade** ou o ícone de relógio em **Atividades**. Ajuste separadamente as atividades e as prévias importadas. A configuração inicial mantém o comportamento anterior, sem exclusão automática.
+Abra **AIHub · Navegação → Histórico e privacidade**, **Fontes locais → Histórico e privacidade** ou o ícone de relógio em **Disparos**. Ajuste separadamente as atividades e as prévias importadas. A configuração inicial mantém o comportamento anterior, sem exclusão automática.
 
 | Prazo | Efeito |
 | --- | --- |

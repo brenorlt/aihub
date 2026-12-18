@@ -32,6 +32,18 @@ actor OrbitGit {
     root = home.appendingPathComponent(".codex/worktrees", isDirectory: true)
   }
 
+  // Whether subagents can get worktrees here. Runs Git, so call it off the main thread.
+  nonisolated static func hasCommit(_ folder: String) -> Bool {
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+    p.environment = environment
+    p.arguments = ["-C", folder, "rev-parse", "--verify", "--quiet", "HEAD^{commit}"]
+    p.standardOutput = FileHandle.nullDevice
+    p.standardError = FileHandle.nullDevice
+    guard (try? p.run()) != nil else { return false }
+    p.waitUntilExit()
+    return p.terminationStatus == 0
+  }
   nonisolated static var environment: [String: String] {
     ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("GIT_") }
   }
