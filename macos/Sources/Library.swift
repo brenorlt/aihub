@@ -124,6 +124,10 @@ struct FramedAgent: View {
     #if FIXTURE_VIEW
       if prefs === UserDefaults.standard {
         if ProcessInfo.processInfo.environment["ORBIT_CAPTURE_PAGE"] == "summary" { page = 3 }
+        if ProcessInfo.processInfo.environment["ORBIT_CAPTURE_PAGE"] == "plan" {
+          runnable = Set(Provider.allCases)
+          runnableChecked = true
+        }
         enabled = Set(Provider.allCases)
         hidden = []
         pauses = [:]
@@ -266,7 +270,7 @@ struct FramedAgent: View {
   @Published var selected: String?
   @Published var folder: String?
   @Published var source: Provider?
-  @Published var page = 4
+  @Published var page = 5
   @Published var search = ""
   @Published var last: Date?
   @Published var settings = false
@@ -369,6 +373,10 @@ struct FramedAgent: View {
       if page == 3 {
         activities = fixture.sampleWork
       }
+      if page == 5, ProcessInfo.processInfo.environment["ORBIT_CAPTURE_PAGE"] == "plan" {
+        activities = [fixture.samplePlan]
+        activity = activities.first?.id
+      }
       snapshot.rows = fixture.records.filter { $0.i != 3 }.map { r in
         let minutes = r.age ?? (r.i * 28)
         let stamp = Date().addingTimeInterval(-Double(minutes * 60))
@@ -469,7 +477,7 @@ struct FramedAgent: View {
     search = ""
     folder = nil
     source = nil
-    page = 4
+    page = 5
   }
   func configure(_ providers: Set<Provider>, _ excluded: Set<String>) {
     guard !busy else { return }
@@ -501,7 +509,7 @@ struct FramedAgent: View {
   var heading: String {
     if let folder { return projectName(folder) }
     if let source { return source.name }
-    let titles = ["Conversas", "Salvos", "Projetos", "Resumo", "Início", "Atividades"]
+    let titles = ["Conversas", "Salvos", "Projetos", "Resumo", "Início", "Disparos"]
     guard page >= 0, page < titles.count else { return "AIHub" }
     return titles[page]
   }

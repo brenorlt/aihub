@@ -47,6 +47,10 @@ struct ActivityFilter: Equatable {
 }
 
 extension Library {
+  // Plans waiting for approval plus results waiting for review.
+  var attentionCount: Int {
+    reviewQueue.count + visibleActivities.filter { $0.plan != nil }.count
+  }
   var reviewQueue: [HubActivity] {
     ActivityFilter(review: true).apply(visibleActivities, search: "")
   }
@@ -114,7 +118,7 @@ struct ActivityInbox: View {
     let filter = library.activityFilter
     VStack(alignment: .leading, spacing: 0) {
       HStack {
-        Text("Atividades").font(TypeKit.text(18, .semibold))
+        Text("Disparos").font(TypeKit.text(18, .semibold))
         Spacer()
         Button {
           library.showHistory = true

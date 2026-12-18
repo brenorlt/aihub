@@ -35,17 +35,19 @@ Abra **Resumo** pela barra lateral ou **Ver resumo** no Início. Escolha um dia 
 
 O resumo respeita a retenção, as fontes e pastas visíveis. Para atividades anteriores à versão 0.9, os estados históricos dependem dos eventos que o AIHub já tinha salvo. Na demonstração, os dois dias e estados são fictícios. Veja exemplos da página local nos modos [claro](Resumo-exemplo.png) e [escuro](Resumo-escuro.png).
 
-## Atividades · ⌘5
+## Disparos · ⌘5
 
-1. Abra **Atividades**. O AIHub verifica o estado dos comandos instalados para as fontes habilitadas. Se necessário, clique em **Conectar** para iniciar a autenticação pelo Terminal.
+**Disparos** é a tela inicial. Ela reúne as tarefas enviadas aos agentes, os planos que aguardam aprovação e os resultados a revisar.
+
+1. Abra **Disparos**. O AIHub verifica o estado dos comandos instalados para as fontes habilitadas. Se necessário, clique em **Conectar** para iniciar a autenticação pelo Terminal.
 2. Escolha uma pasta. No menu de agente principal, mantenha Automático ou escolha Claude Code ou Codex. A seleção manual indisponível impede o envio. Confira o agente exibido e envie com ⌘Return. O CLI pode enviar conteúdo ao provedor, consumir cota e modificar arquivos conforme suas permissões. Use uma pasta de teste na primeira vez.
-3. **Equipe** começa desativada. Ative para permitir subtarefas e compartilhamento do pedido e dos resultados entre agentes ativos. O AIHub pode dividir tarefas maiores entre implementação e revisão. Para indicar tarefas, use linhas que comecem com `claude:` e `codex:`.
+3. **Equipe** começa desativada. Ative para que o agente principal proponha um plano com até quatro subagentes. Nenhum subagente começa antes da sua aprovação. Cada cartão do plano tem agente, papel (implementar, revisar ou testar), objetivo, onde mexer e como saber que terminou. Edite, remova ou adicione cartões e clique em **Disparar** (⌘Return). **Descartar** fecha o plano sem abrir subagentes. Linhas que comecem com `claude:` e `codex:` viram o plano direto, sem passar pelo agente principal.
 4. Ao responder em uma atividade, o AIHub mantém o provedor original e usa o ID da sessão quando disponível. Se o CLI não informou um ID, um novo envio pode iniciar uma sessão nova. Ao reabrir o app, confira a sessão antes de reenviar uma execução interrompida.
 5. Para ver capacidade restante de 5 horas e da semana, ative **Fontes locais → Consultar limites de uso**. Essa opção vem desligada. A cada três minutos, o AIHub pode consultar os provedores habilitados usando as credenciais de sessão locais. Para Claude, tenta primeiro a medição do app de desktop. Essa consulta não inclui conversas.
 
 ### Git Worktrees
 
-Com os dois agentes conectados, escolha uma pasta de um repositório Git que já tenha pelo menos um commit. Ative **Equipe** e envie um pedido com uma linha por agente.
+Com os dois agentes conectados, escolha uma pasta de um repositório Git que já tenha pelo menos um commit. Ative **Equipe** e envie um pedido com uma linha por agente. O plano aparece com um cartão por linha. Confira e clique em **Disparar**.
 
 ```text
 claude: Adicione uma validação de e-mail no formulário de cadastro.
@@ -63,7 +65,7 @@ O AIHub prepara um worktree para o agente principal e outro para cada subtarefa.
 
 ### Merge pelo AIHub
 
-Depois que a execução terminar, abra **Atividades → Worktrees**, escolha o agente e clique em **Revisar e integrar**. Confira a pasta, a branch que está aberta no projeto de origem e o commit mostrado no topo. O AIHub usa essa branch como destino. A seleção começa vazia.
+Depois que a execução terminar, abra **Disparos → Worktrees**, escolha o agente e clique em **Revisar e integrar**. Confira a pasta, a branch que está aberta no projeto de origem e o commit mostrado no topo. O AIHub usa essa branch como destino. A seleção começa vazia.
 
 1. Escolha um arquivo na lista. **Diff do agente** compara a versão do agente com a base da atividade. **Lado a lado** compara o arquivo que está no projeto agora com o do agente. **Editar resultado** permite ajustar o texto que será gravado.
 2. Clique em **Aprovar arquivo**, **Aprovar exclusão** ou **Aprovar edição**. Pelo menu da lista, você também pode aprovar modificações sem conflitos em lote. Arquivos novos e exclusões exigem escolha individual. As ações de revisão na janela **Alterações** são independentes da aprovação para merge.
@@ -89,7 +91,7 @@ Veja o painel em [modo claro](Merge-exemplo.png) e [modo escuro](Merge-escuro.pn
 
 ### Cancelar uma execução
 
-Em **Atividades**, clique em **Cancelar** na conversa aberta ou use **Cancelar execução** no menu de contexto da lista. Também é possível cancelar na janela de alterações. O AIHub pede a parada do processo principal e das subtarefas dessa atividade. Após dois segundos, força a parada dos processos ainda em execução nos grupos que iniciou. O estado passa de **Cancelando** para **Cancelada** quando as execuções terminam. Não há nova delegação nem síntese final. Você pode enviar um novo pedido na mesma atividade.
+Em **Disparos**, clique em **Cancelar** na conversa aberta ou use **Cancelar execução** no menu de contexto da lista. Também é possível cancelar na janela de alterações. O AIHub pede a parada do processo principal e das subtarefas dessa atividade. Após dois segundos, força a parada dos processos ainda em execução nos grupos que iniciou. O estado passa de **Cancelando** para **Cancelada** quando as execuções terminam. Não há nova delegação nem síntese final. Você pode enviar um novo pedido na mesma atividade.
 
 A parada não desfaz edições, comandos já executados ou uso de cota. Uma operação externa, remota ou iniciada fora desses grupos pode continuar. Só é possível cancelar processos iniciados e acompanhados pelo AIHub, não sessões importadas ou disparadas em outro aplicativo.
 
@@ -107,7 +109,7 @@ Quando o agente fornece o trecho alterado, **Ver trecho desta sessão** mostra u
 
 ## Histórico e privacidade
 
-Abra **AIHub · Navegação → Histórico e privacidade**, **Fontes locais → Histórico e privacidade** ou o ícone de relógio em **Atividades**. Ajuste separadamente as atividades e as prévias importadas. A configuração inicial mantém o comportamento anterior, sem exclusão automática.
+Abra **AIHub · Navegação → Histórico e privacidade**, **Fontes locais → Histórico e privacidade** ou o ícone de relógio em **Disparos**. Ajuste separadamente as atividades e as prévias importadas. A configuração inicial mantém o comportamento anterior, sem exclusão automática.
 
 | Prazo | Efeito |
 | --- | --- |
