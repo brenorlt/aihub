@@ -10,3 +10,4 @@ dist/*.zip
 
 # Projeto do provedor antigo (Sites), com Git próprio
 orbit-site/
+.claude/
