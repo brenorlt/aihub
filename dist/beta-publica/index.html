@@ -15,6 +15,8 @@
         document.documentElement.dataset.mode =
           localStorage.getItem("orbit.mode") || "";
       } catch {}
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+        document.documentElement.classList.add("motion");
     </script>
     <link rel="icon" href="assets/aihub-icon.png" type="image/png" />
     <meta property="og:type" content="website" />
@@ -198,11 +200,14 @@
           </p>
           <p>Escolha uma opção para ver como ficaria sua resposta.</p>
         </div>
-        <div class="demo">
+        <div class="demo" id="demo">
           <div class="meta">
             <img src="assets/claude.png" width="24" alt="" />Claude Code
-            <b>·</b> Payflow <small>Simulação</small>
+            <b>·</b> Payflow
+            <div class="state" id="demo-state" data-state="waiting"><b class="dot"></b><b class="label">Aguardando você</b></div>
+            <small>Simulação</small>
           </div>
+          <div class="typing" aria-hidden="true"><span></span><span></span><span></span></div>
           <h3>O reembolso parcial inclui o frete?</h3>
           <p>Produto de R$ 80 e frete de R$ 12</p>
           <div id="choices">
@@ -213,6 +218,7 @@
           </div>
           <div id="answer" hidden>
             <p id="result" role="status" tabindex="-1"></p>
+            <div class="resume" aria-hidden="true"><span class="track"><span></span></span><small id="resume-text"></small></div>
             <button id="again">↺ Escolher outra opção</button>
           </div>
         </div>
@@ -508,6 +514,7 @@
     <script>
       const byId = (id) => document.getElementById(id);
       const root = document.documentElement;
+      const motion = root.classList.contains("motion");
       const privacy = byId("privacidade");
       function showPrivacy() {
         if (location.hash === "#privacidade" && !privacy.open) privacy.showModal();
@@ -571,7 +578,22 @@
       const switchers = document.querySelectorAll("[data-view]");
       function displayScreen() {
         const path = "assets/" + screen + "-" + root.dataset.mode + ".png";
-        byId("screen").src = byId("preview").href = path;
+        const img = byId("screen");
+        if (motion && img.complete && img.naturalWidth && img.getAttribute("src") !== path) {
+          // Crossfade: keep a copy of the current screen on top while the next one decodes.
+          const ghost = img.cloneNode();
+          ghost.removeAttribute("id");
+          ghost.className = "ghost";
+          ghost.alt = "";
+          img.after(ghost);
+          const fade = () => {
+            ghost.classList.add("out");
+            setTimeout(() => ghost.remove(), 600);
+          };
+          img.src = path;
+          img.decode().then(fade, fade);
+        } else img.src = path;
+        byId("preview").href = path;
         byId("screen").alt = screen === "aihub"
           ? "O AIHub destaca a pergunta sobre o frete no projeto Payflow."
           : "Resumo do AIHub com atividades concluídas, em andamento, aguardando resposta e com falha.";
@@ -616,7 +638,12 @@
           menu.focus();
         }
       });
-      let selected;
+      let selected, resumeTimer;
+      const demo = byId("demo");
+      function setState(kind, text) {
+        byId("demo-state").dataset.state = kind;
+        byId("demo-state").querySelector(".label").textContent = text;
+      }
       document.querySelectorAll("[data-choice]").forEach(
         (button) =>
           (button.onclick = () => {
@@ -628,13 +655,82 @@
             byId("choices").hidden = true;
             byId("answer").hidden = false;
             byId("result").focus({ preventScroll: true });
+            // Continuity: the answer goes back to the agent and the task resumes.
+            clearTimeout(resumeTimer);
+            demo.classList.remove("resumed");
+            setState("sending", "Resposta enviada");
+            byId("resume-text").textContent = "Claude Code retomando a tarefa…";
+            resumeTimer = setTimeout(() => {
+              demo.classList.add("resumed");
+              setState("running", "Em andamento");
+              byId("resume-text").textContent = "Tarefa retomada no Payflow.";
+            }, motion ? 1600 : 0);
           }),
       );
       byId("again").onclick = () => {
+        clearTimeout(resumeTimer);
+        demo.classList.remove("resumed");
+        setState("waiting", "Aguardando você");
         byId("choices").hidden = false;
         byId("answer").hidden = true;
         selected.focus({ preventScroll: true });
       };
+
+      // Scroll: header, reading progress, product tilt and hero parallax.
+      const header = document.querySelector("header");
+      const figure = byId("produto");
+      let ticking = false;
+      function onScroll() {
+        ticking = false;
+        const y = scrollY;
+        const max = root.scrollHeight - innerHeight;
+        root.style.setProperty("--progress", max > 0 ? (y / max).toFixed(4) : "0");
+        header.classList.toggle("scrolled", y > 8);
+        if (!motion) return;
+        const top = figure.getBoundingClientRect().top;
+        const p = Math.min(1, Math.max(0, (innerHeight - top) / (innerHeight * 0.75)));
+        figure.style.setProperty("--p", p.toFixed(3));
+        root.style.setProperty("--hy", Math.min(y, 700).toFixed(0));
+      }
+      addEventListener("scroll", () => {
+        if (!ticking) {
+          ticking = true;
+          requestAnimationFrame(onScroll);
+        }
+      }, { passive: true });
+      addEventListener("resize", onScroll);
+      onScroll();
+
+      // Each section arrives in sequence as it enters the screen.
+      const sequences = [
+        "#exemplo > div:first-child > *",
+        ".steps > div",
+        "#duvidas > h2, #duvidas details",
+        "#download > :is(h2, p, #build-note, a, small), #install",
+        "#feedback > *",
+        "#apoio > *",
+      ];
+      const watched = document.querySelectorAll(".steps, #demo");
+      if (motion && "IntersectionObserver" in window) {
+        for (const selector of sequences) {
+          document.querySelectorAll(selector).forEach((el, i) => {
+            el.classList.add("reveal");
+            el.style.setProperty("--d", Math.min(i, 5));
+          });
+        }
+        const io = new IntersectionObserver((entries) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            entry.target.classList.add("in");
+            io.unobserve(entry.target);
+            if (entry.target === demo) setTimeout(() => demo.classList.add("done"), 2000);
+          }
+        }, { rootMargin: "0px 0px -8% 0px", threshold: 0.12 });
+        document.querySelectorAll(".reveal").forEach((el) => io.observe(el));
+        watched.forEach((el) => io.observe(el));
+      } else {
+        watched.forEach((el) => el.classList.add("in", "done"));
+      }
     </script>
   </body>
 </html>
